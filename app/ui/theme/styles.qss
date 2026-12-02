@@ -1,0 +1,593 @@
+/* CipherBox "Midnight Aurora" stylesheet.
+   Tokens such as %BG% are replaced at runtime by theme/stylesheet.py. */
+
+QWidget {
+    color: %TEXT%;
+    font-size: 14px;
+}
+
+QMainWindow, QDialog, QWidget#ContentRoot, QWidget#Page {
+    background: %BG%;
+}
+
+QWidget#Transparent, QWidget#PageBody {
+    background: transparent;
+}
+
+QLabel {
+    background: transparent;
+    color: %TEXT%;
+}
+
+QLabel#Title {
+    color: %TEXT%;
+    font-size: 26px;
+    font-weight: 600;
+}
+
+QLabel#Heading {
+    color: %TEXT%;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+QLabel#Subheading {
+    color: %TEXT%;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+QLabel#Body {
+    color: %TEXT%;
+    font-size: 14px;
+}
+
+QLabel#Muted {
+    color: %MUTED%;
+}
+
+QLabel#Faint {
+    color: %FAINT%;
+    font-size: 12px;
+}
+
+QLabel#Caption {
+    color: %MUTED%;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+QLabel#FieldLabel {
+    color: %FAINT%;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+}
+
+QLabel#SectionLabel {
+    color: %FAINT%;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+}
+
+QLabel#AccentText {
+    color: %ACCENT%;
+}
+
+QLabel#DangerText {
+    color: %DANGER%;
+    font-size: 12px;
+}
+
+QLabel#SuccessText {
+    color: %SUCCESS%;
+    font-size: 12px;
+}
+
+QLabel#ErrorBanner {
+    background: %DANGER_SOFT%;
+    color: %DANGER%;
+    border: none;
+    border-left: 3px solid %DANGER%;
+    border-radius: %RADIUS_SMALL%px;
+    padding: 9px 12px;
+    font-size: 13px;
+}
+
+QLabel#InfoBanner {
+    background: %INFO_SOFT%;
+    color: %TEXT%;
+    border: none;
+    border-left: 3px solid %INFO%;
+    border-radius: %RADIUS_SMALL%px;
+    padding: 9px 12px;
+    font-size: 13px;
+}
+
+QLabel#Chip {
+    background: %CARD%;
+    color: %MUTED%;
+    border: 1px solid %BORDER%;
+    border-radius: 10px;
+    padding: 3px 10px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+QLabel#CountPill {
+    background: %ACCENT_SOFT%;
+    color: %ACCENT%;
+    border: none;
+    border-radius: 10px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+QLabel#KeyCap {
+    background: %CARD%;
+    color: %MUTED%;
+    border: 1px solid %BORDER_STRONG%;
+    border-bottom-width: 2px;
+    border-radius: 6px;
+    padding: 2px 7px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+QLabel#OtpSecret {
+    background: %CARD%;
+    border: 1px dashed %BORDER_STRONG%;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-family: "Consolas", "Cascadia Mono", monospace;
+    font-size: 13px;
+    color: %TEXT%;
+}
+
+QLabel#RecoveryCode {
+    background: %CARD%;
+    border: 1px solid %BORDER%;
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-family: "Consolas", "Cascadia Mono", monospace;
+    font-size: 13px;
+    color: %TEXT%;
+}
+
+QFrame#Card {
+    background: %CARD%;
+    border: 1px solid %BORDER%;
+    border-radius: %RADIUS_CARD%px;
+}
+
+QFrame#ElevatedCard {
+    background: %CARD%;
+    border: 1px solid %BORDER%;
+    border-radius: 14px;
+}
+
+QFrame#Sidebar {
+    background: %SURFACE%;
+    border: none;
+}
+
+QFrame#ListPanel {
+    background: transparent;
+    border: none;
+}
+
+QFrame#TitleBar {
+    background: %SURFACE%;
+    border-bottom: 1px solid %BORDER%;
+}
+
+QFrame#Divider {
+    background: %BORDER%;
+    border: none;
+    max-height: 1px;
+    min-height: 1px;
+}
+
+QFrame#EntryRow {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: %RADIUS_CARD%px;
+}
+
+QFrame#EntryRow:hover {
+    background: %CARD_HOVER%;
+}
+
+QFrame#EntryRow[selected="true"] {
+    background: %CARD%;
+    border: 1px solid %BORDER_STRONG%;
+}
+
+QFrame#ToastPanel {
+    background: %ELEVATED%;
+    border: 1px solid %BORDER_STRONG%;
+    border-radius: 14px;
+}
+
+QFrame#DialogCard {
+    background: %ELEVATED%;
+    border: 1px solid %BORDER_STRONG%;
+    border-radius: %RADIUS_WINDOW%px;
+}
+
+QFrame#DrawerCard {
+    background: %ELEVATED%;
+    border-left: 1px solid %BORDER_STRONG%;
+}
+
+QFrame#GlowCard {
+    background: %CARD%;
+    border: 1px solid %BORDER_STRONG%;
+    border-radius: %RADIUS_CARD%px;
+}
+
+QPushButton {
+    background: %CARD%;
+    color: %TEXT%;
+    border: 1px solid %BORDER_STRONG%;
+    border-radius: %RADIUS_BUTTON%px;
+    padding: 8px 18px;
+    min-height: 22px;
+    font-weight: 600;
+}
+
+QPushButton:hover {
+    background: %CARD_HOVER%;
+    border-color: %BORDER_STRONG%;
+}
+
+QPushButton:pressed {
+    background: %SURFACE%;
+}
+
+QPushButton:focus {
+    border-color: %ACCENT%;
+}
+
+QPushButton:disabled {
+    color: %FAINT%;
+    background: %SURFACE%;
+    border-color: %BORDER%;
+}
+
+QPushButton[kind="primary"] {
+    background: transparent;
+    border: none;
+    padding: 8px 20px;
+}
+
+QPushButton[kind="primary"]:disabled {
+    color: %MUTED%;
+}
+
+QPushButton[kind="ghost"] {
+    background: transparent;
+    border: 1px solid transparent;
+    color: %MUTED%;
+}
+
+QPushButton[kind="ghost"]:hover {
+    background: %CARD_HOVER%;
+    color: %TEXT%;
+}
+
+QPushButton[kind="danger"] {
+    background: transparent;
+    border: 1px solid transparent;
+    color: %DANGER%;
+}
+
+QPushButton[kind="danger"]:hover {
+    background: %DANGER_SOFT%;
+}
+
+QPushButton[kind="dangerSolid"] {
+    background: %DANGER%;
+    color: #FFFFFF;
+    border: 1px solid %DANGER%;
+}
+
+QPushButton[kind="dangerSolid"]:hover {
+    background: %DANGER%;
+}
+
+QPushButton[kind="link"] {
+    background: transparent;
+    border: 1px solid transparent;
+    color: %ACCENT%;
+    padding: 4px 6px;
+}
+
+QPushButton[kind="link"]:hover {
+    color: %ACCENT_HOVER%;
+    text-decoration: underline;
+}
+
+QPushButton[kind="outline"] {
+    background: transparent;
+    border: 1px solid %BORDER_STRONG%;
+    color: %TEXT%;
+}
+
+QPushButton[kind="outline"]:hover {
+    background: %CARD_HOVER%;
+    border-color: %ACCENT%;
+}
+
+QPushButton[kind="filter"] {
+    background: transparent;
+    border: 1px solid %BORDER%;
+    border-radius: 999px;
+    padding: 5px 13px;
+    color: %MUTED%;
+    font-size: 12px;
+    font-weight: 500;
+    min-height: 16px;
+}
+
+QPushButton[kind="filter"]:hover {
+    background: %CARD_HOVER%;
+    color: %TEXT%;
+}
+
+QPushButton[kind="filter"]:checked {
+    background: %ACCENT_SOFT%;
+    border-color: %ACCENT_SOFT%;
+    color: %TEXT%;
+    font-weight: 600;
+}
+
+QPushButton#NavButton {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: %RADIUS_BUTTON%px;
+    padding: 9px 12px;
+    text-align: left;
+    color: %MUTED%;
+    font-weight: 500;
+    min-height: 22px;
+}
+
+QPushButton#NavButton:hover {
+    background: %CARD_HOVER%;
+    color: %TEXT%;
+}
+
+QPushButton#NavButton:checked {
+    background: %ACCENT_SOFT%;
+    color: %TEXT%;
+    font-weight: 600;
+}
+
+QToolButton {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    padding: 5px;
+}
+
+QToolButton:hover {
+    background: %CARD_HOVER%;
+}
+
+QToolButton:pressed {
+    background: %ELEVATED%;
+}
+
+QToolButton:focus {
+    border-color: %ACCENT%;
+}
+
+QToolButton#CloseButton:hover {
+    background: %DANGER%;
+}
+
+QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QSpinBox {
+    background: %CARD%;
+    color: %TEXT%;
+    border: 1px solid %BORDER%;
+    border-radius: %RADIUS_INPUT%px;
+    padding: 9px 12px;
+    selection-background-color: %ACCENT%;
+    selection-color: #FFFFFF;
+}
+
+QLineEdit:hover, QTextEdit:hover, QPlainTextEdit:hover, QComboBox:hover {
+    border-color: %BORDER_STRONG%;
+}
+
+QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus, QComboBox:focus {
+    border: 1px solid %ACCENT%;
+}
+
+QLineEdit:disabled, QTextEdit:disabled, QComboBox:disabled {
+    color: %FAINT%;
+    background: %SURFACE%;
+}
+
+QLineEdit[readOnly="true"] {
+    background: transparent;
+    border: 1px solid transparent;
+    padding: 2px 0px;
+}
+
+QLineEdit#SearchField {
+    padding-left: 36px;
+    padding-right: 64px;
+    min-height: 22px;
+}
+
+QLineEdit#OtpDigit {
+    background: %CARD%;
+    border: 1px solid %BORDER_STRONG%;
+    border-radius: 12px;
+    padding: 0px;
+    font-size: 22px;
+    font-weight: 700;
+}
+
+QLineEdit#OtpDigit:focus {
+    border: 1px solid %ACCENT%;
+    background: %ACCENT_SOFT%;
+}
+
+QTextEdit {
+    padding: 8px;
+}
+
+QComboBox::drop-down {
+    border: none;
+    width: 30px;
+}
+
+QComboBox::down-arrow {
+    image: url(%CHEVRON_DOWN%);
+    width: 14px;
+    height: 14px;
+}
+
+QComboBox QAbstractItemView {
+    background: %ELEVATED%;
+    border: 1px solid %BORDER_STRONG%;
+    border-radius: 10px;
+    padding: 4px;
+    selection-background-color: %ACCENT_SOFT%;
+    selection-color: %TEXT%;
+    outline: none;
+}
+
+QCheckBox {
+    spacing: 9px;
+    color: %TEXT%;
+    background: transparent;
+}
+
+QCheckBox::indicator {
+    width: 18px;
+    height: 18px;
+    border-radius: 6px;
+    border: 1px solid %BORDER_STRONG%;
+    background: %CARD%;
+}
+
+QCheckBox::indicator:hover {
+    border-color: %ACCENT%;
+}
+
+QCheckBox::indicator:checked {
+    background: %ACCENT%;
+    border-color: %ACCENT%;
+    image: url(%CHECK_ICON%);
+}
+
+QSlider::groove:horizontal {
+    height: 5px;
+    background: %CARD%;
+    border-radius: 3px;
+}
+
+QSlider::sub-page:horizontal {
+    background: %ACCENT%;
+    border-radius: 3px;
+}
+
+QSlider::handle:horizontal {
+    background: %TEXT%;
+    border: 3px solid %ACCENT%;
+    width: 14px;
+    height: 14px;
+    margin: -8px 0;
+    border-radius: 10px;
+}
+
+QScrollArea {
+    background: transparent;
+    border: none;
+}
+
+QScrollArea > QWidget > QWidget {
+    background: transparent;
+}
+
+QScrollBar:vertical {
+    background: transparent;
+    width: 8px;
+    margin: 2px;
+}
+
+QScrollBar::handle:vertical {
+    background: %BORDER_STRONG%;
+    border-radius: 4px;
+    min-height: 30px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background: %FAINT%;
+}
+
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0px;
+}
+
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
+    background: transparent;
+}
+
+QScrollBar:horizontal {
+    height: 8px;
+    background: transparent;
+}
+
+QScrollBar::handle:horizontal {
+    background: %BORDER_STRONG%;
+    border-radius: 4px;
+    min-width: 30px;
+}
+
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
+    width: 0px;
+}
+
+QToolTip {
+    background: %ELEVATED%;
+    color: %TEXT%;
+    border: 1px solid %BORDER_STRONG%;
+    border-radius: 8px;
+    padding: 6px 9px;
+}
+
+QProgressBar {
+    background: %CARD%;
+    border: none;
+    border-radius: 3px;
+    max-height: 5px;
+    min-height: 5px;
+}
+
+QProgressBar::chunk {
+    background: %ACCENT%;
+    border-radius: 3px;
+}
+
+QMenu {
+    background: %ELEVATED%;
+    border: 1px solid %BORDER_STRONG%;
+    border-radius: 10px;
+    padding: 6px;
+}
+
+QMenu::item {
+    padding: 7px 18px;
+    border-radius: 8px;
+}
+
+QMenu::item:selected {
+    background: %ACCENT_SOFT%;
+}
