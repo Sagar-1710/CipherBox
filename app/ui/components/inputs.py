@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 from app.core.generator import strength_for
 from app.ui.components import icons
 from app.ui.theme.colors import palette
+from app.ui.theme.tokens import STRENGTH_COLORS
 
 
 class LabeledField(QWidget):
@@ -276,12 +277,13 @@ class StrengthMeter(QWidget):
         width = self.width()
         gap = 6
         segment = max(1.0, (width - gap * 4) / 5)
+        # Weak, fair, good and excellent segments from the design tokens.
         palette_colors = [
-            active.danger,
-            active.danger,
-            active.warning,
-            active.success,
-            active.success,
+            STRENGTH_COLORS[0],
+            STRENGTH_COLORS[0],
+            STRENGTH_COLORS[1],
+            STRENGTH_COLORS[2],
+            STRENGTH_COLORS[3],
         ]
         filled = self._score + 1 if self._score >= 0 else 0
         for index in range(5):
@@ -298,10 +300,7 @@ class StrengthMeter(QWidget):
         font = QFont(self.font())
         font.setPixelSize(12)
         painter.setFont(font)
-        label_color = active.text_muted
-        if self._score >= 0:
-            label_color = palette_colors[min(self._score, 4)]
-        painter.setPen(QColor(label_color))
+        painter.setPen(QColor(active.text_muted))
         painter.drawText(0, 31, self._label)
         if self._entropy > 0:
             caption = f"{self._entropy:.0f} bits"
@@ -409,6 +408,8 @@ class ToggleSwitch(QAbstractButton):
         left = 3.0 + self._position * (self.width() - diameter - 6.0)
         knob = QRectF(left, 3.0, diameter, diameter)
         painter.setPen(Qt.NoPen)
-        painter.setBrush(QColor("#FFFFFF" if self.isChecked() else active.text_muted))
+        painter.setBrush(
+            QColor(active.text_on_accent if self.isChecked() else active.text_muted)
+        )
         painter.drawEllipse(knob)
         painter.end()

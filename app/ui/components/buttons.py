@@ -11,7 +11,15 @@ from PySide6.QtCore import (
     QSize,
     Qt,
 )
-from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QIcon,
+    QLinearGradient,
+    QPainter,
+    QPainterPath,
+    QPen,
+)
 from PySide6.QtWidgets import QGraphicsDropShadowEffect, QPushButton, QToolButton
 
 from app.ui.components import icons
@@ -36,6 +44,7 @@ class IconButton(QToolButton):
         self._icon_name = name
         self._icon_size = size
         self._color = color
+        self._color_role = self._role_for(color)
         if object_name:
             self.setObjectName(object_name)
         if tooltip:
@@ -45,8 +54,33 @@ class IconButton(QToolButton):
         self.setFixedSize(36, 36)
         self.refresh_icon()
 
+    @staticmethod
+    def _role_for(color: str | None) -> str | None:
+        """Remember which palette role a themed icon colour came from."""
+        if color is None:
+            return "text_muted"
+        active = palette()
+        for role in (
+            "text",
+            "text_muted",
+            "text_faint",
+            "accent",
+            "accent_text",
+            "success",
+            "warning",
+            "danger",
+        ):
+            if color == getattr(active, role):
+                return role
+        return None
+
     def refresh_icon(self) -> None:
-        self.setIcon(icons.icon(self._icon_name, self._color or palette().text_muted, self._icon_size))
+        color = (
+            getattr(palette(), self._color_role)
+            if self._color_role
+            else (self._color or palette().text_muted)
+        )
+        self.setIcon(icons.icon(self._icon_name, color, self._icon_size))
 
     def set_icon_name(self, name: str) -> None:
         self._icon_name = name
@@ -54,6 +88,7 @@ class IconButton(QToolButton):
 
     def set_color(self, color: str | None) -> None:
         self._color = color
+        self._color_role = self._role_for(color)
         self.refresh_icon()
 
 
@@ -129,9 +164,9 @@ class AppButton(QPushButton):
         if not self._icon_name:
             return
         if self._kind == "primary":
-            color = "#FFFFFF"
+            color = palette().text_on_accent
         elif self._kind in ("danger", "dangerSolid"):
-            color = "#FFFFFF" if self._kind == "dangerSolid" else palette().danger
+            color = palette().text_on_accent if self._kind == "dangerSolid" else palette().danger
         elif self._kind in ("ghost", "link"):
             color = palette().text_muted
         else:
@@ -178,7 +213,13 @@ class AppButton(QPushButton):
         path.addRoundedRect(rect, RADIUS["button"], RADIUS["button"])
 
         if self.isEnabled():
-            fill = accent_gradient(rect, active)
+            if active.name == "light":
+                # Slightly deeper than the fill tokens so white labels keep AA.
+                fill = QLinearGradient(rect.topLeft(), rect.bottomRight())
+                fill.setColorAt(0.0, QColor(active.accent).darker(118))
+                fill.setColorAt(1.0, QColor(active.accent_2).darker(125))
+            else:
+                fill = accent_gradient(rect, active)
             if self._hover > 0.0:
                 highlight = QColor("#FFFFFF")
                 highlight.setAlpha(int(18 * self._hover))
@@ -190,8 +231,8 @@ class AppButton(QPushButton):
             painter.fillPath(path, QColor(active.accent_soft))
 
         if self.hasFocus():
-            focus = QColor(active.accent_2)
-            focus.setAlpha(150)
+            focus = QColor(active.text_on_accent)
+            focus.setAlpha(180)
             painter.setPen(QPen(focus, 1.5))
             painter.setBrush(Qt.NoBrush)
             painter.drawRoundedRect(
@@ -200,7 +241,7 @@ class AppButton(QPushButton):
                 RADIUS["button"] - 2,
             )
 
-        text_color = QColor("#FFFFFF") if self.isEnabled() else QColor(active.text_muted)
+        text_color = QColor(active.text_on_accent) if self.isEnabled() else QColor(active.text_muted)
         font = QFont(self.font())
         font.setWeight(QFont.DemiBold)
         font.setPixelSize(13)

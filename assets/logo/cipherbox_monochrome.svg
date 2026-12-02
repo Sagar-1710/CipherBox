@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
   <defs>
-      <mask id="keyholeMono">
-        <rect width="256" height="256" fill="#ffffff"/>
-        <circle cx="167" cy="121" r="12" fill="#000000"/>
-        <path d="M159 128h16l-3.6 31h-8.8z" fill="#000000"/>
-      </mask>
-      </defs>
-  <g fill="#FFFFFF">
-    <path d="M128 34 210 82 128 130 46 82Z" fill-opacity="0.75"/>
-    <path d="M46 82 128 130v92L46 174Z"/>
-    <path d="M210 82 128 130v92l82-48Z" mask="url(#keyholeMono)"/>
+    <mask id="keyhole">
+      <rect width="256" height="256" fill="#ffffff"/>
+      <circle cx="87" cy="143" r="13" fill="#000000"/>
+      <path d="M78 150h18l-4 24H82z" fill="#000000"/>
+    </mask>
+  </defs>
+  <g fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round">
+    <path d="M128 34 210 82 128 130 46 82Z" fill-opacity="0.78"/>
+    <path d="M46 82 128 130v92L46 174Z" mask="url(#keyhole)"/>
+    <path d="M210 82 128 130v92l82-48Z" fill-opacity="0.9"/>
   </g>
 </svg>

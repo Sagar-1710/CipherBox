@@ -1,24 +1,33 @@
-"""Deterministic gradient avatar tiles for entries and the user card."""
+"""Deterministic avatar tiles and category colours for entries."""
 
 from __future__ import annotations
 
 import hashlib
 
 from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath
 from PySide6.QtWidgets import QWidget
 
-from app.ui.theme.tokens import AVATAR_GRADIENTS
+from app.ui.theme.colors import palette
+from app.ui.theme.tokens import AVATAR_COLORS
 
 
-def gradient_for(text: str) -> tuple[str, str]:
-    """Pick a stable gradient pair from a site name (no network, no favicons)."""
+def color_for(text: str) -> str:
+    """Pick a stable avatar colour from a site or category (no network)."""
     digest = hashlib.sha256((text or "?").strip().casefold().encode("utf-8")).digest()
-    return AVATAR_GRADIENTS[digest[0] % len(AVATAR_GRADIENTS)]
+    return AVATAR_COLORS[digest[0] % len(AVATAR_COLORS)]
+
+
+def _tint(accent: QColor, base: QColor, alpha: float) -> QColor:
+    return QColor(
+        round(accent.red() * alpha + base.red() * (1 - alpha)),
+        round(accent.green() * alpha + base.green() * (1 - alpha)),
+        round(accent.blue() * alpha + base.blue() * (1 - alpha)),
+    )
 
 
 class AvatarTile(QWidget):
-    """Rounded square tile with a letter and a generated gradient."""
+    """Rounded tile with a letter on a tinted avatar colour."""
 
     def __init__(self, text: str = "?", size: int = 44, parent=None, radius: int | None = None) -> None:
         super().__init__(parent)
@@ -31,28 +40,30 @@ class AvatarTile(QWidget):
         self._text = (text or "?").strip()[:1].upper() or "?"
         self.update()
 
+    def refresh_theme(self) -> None:
+        self.update()
+
     def paintEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        active = palette()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         rect = QRectF(0, 0, self._size, self._size)
         path = QPainterPath()
         path.addRoundedRect(rect, self._radius, self._radius)
 
-        start, end = gradient_for(self._text)
-        gradient = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        gradient.setColorAt(0.0, QColor(start))
-        gradient.setColorAt(1.0, QColor(end))
-        painter.fillPath(path, gradient)
-
-        highlight = QLinearGradient(rect.topLeft(), rect.bottomLeft())
-        highlight.setColorAt(0.0, QColor(255, 255, 255, 46))
-        highlight.setColorAt(0.55, QColor(255, 255, 255, 0))
-        painter.fillPath(path, highlight)
+        accent = QColor(color_for(self._text))
+        if active.name == "light":
+            background = _tint(accent, QColor(active.card), 0.15)
+            letter = accent.darker(160)
+        else:
+            background = _tint(accent, QColor(active.card), 0.18)
+            letter = accent
+        painter.fillPath(path, background)
 
         font = QFont(self.font())
         font.setPixelSize(max(13, int(self._size * 0.4)))
         font.setWeight(QFont.Bold)
         painter.setFont(font)
-        painter.setPen(QColor("#FFFFFF"))
+        painter.setPen(letter)
         painter.drawText(rect, Qt.AlignCenter, self._text)
         painter.end()

@@ -1,4 +1,4 @@
-"""Single source of truth for the "Midnight Aurora" design system.
+"""Single source of truth for the "Emerald Noir" design system.
 
 Every colour, radius and spacing value used by widgets or the stylesheet is
 declared here. Widgets must read the active palette, never hard-code a colour.
@@ -26,6 +26,7 @@ class ColorSet:
     accent: str
     accent_hover: str
     accent_2: str
+    accent_text: str
     accent_soft: str
     glow: str
     success: str
@@ -39,65 +40,70 @@ class ColorSet:
     text: str
     text_muted: str
     text_faint: str
+    text_on_accent: str
 
 
 DARK_COLORS = ColorSet(
     name="dark",
-    bg="#0A0D14",
-    bg_from="#0F1420",
-    bg_to="#0A0D14",
-    surface="#121723",
-    card="#171D2B",
-    card_hover="#1D2434",
-    elevated="#212A3D",
-    border="#232B3D",
-    border_strong="#303A52",
-    accent="#7C5CFF",
-    accent_hover="#9378FF",
-    accent_2="#22D3EE",
-    accent_soft="#212142",
-    glow="#7C5CFF",
-    success="#34D399",
-    success_soft="#10291F",
+    bg="#0B0D0C",
+    bg_from="#101312",
+    bg_to="#0B0D0C",
+    surface="#111413",
+    card="#161A18",
+    card_hover="#1C211E",
+    elevated="#222825",
+    border="#232927",
+    border_strong="#323A36",
+    accent="#34D399",
+    accent_hover="#5EEAB0",
+    accent_2="#BEF264",
+    accent_text="#34D399",
+    accent_soft="#1A3027",
+    glow="#34D399",
+    success="#4ADE80",
+    success_soft="#12301F",
     warning="#FBBF24",
-    warning_soft="#2E2612",
-    danger="#FB7185",
-    danger_soft="#2E1A22",
-    info="#38BDF8",
-    info_soft="#10293A",
-    text="#F1F5F9",
-    text_muted="#94A3B8",
-    # Slightly lighter than the source palette so 12 px captions still meet AA.
-    text_faint="#7F8CA3",
+    warning_soft="#33290F",
+    danger="#F87171",
+    danger_soft="#331C1C",
+    info="#D6D3D1",
+    info_soft="#2A2725",
+    text="#F2F5F3",
+    text_muted="#9AA7A0",
+    # Slightly lighter than the source muted value so 12 px captions keep AA.
+    text_faint="#7C8A82",
+    text_on_accent="#06130D",
 )
 
 LIGHT_COLORS = ColorSet(
     name="light",
-    bg="#F4F6FB",
-    bg_from="#EDF1FB",
-    bg_to="#F4F6FB",
+    bg="#F5F7F4",
+    bg_from="#F5F7F4",
+    bg_to="#ECF0EA",
     surface="#FFFFFF",
     card="#FFFFFF",
-    card_hover="#F3F6FD",
+    card_hover="#F3F7F2",
     elevated="#FFFFFF",
-    border="#E3E8F2",
-    border_strong="#CBD5E6",
-    accent="#7C5CFF",
-    accent_hover="#6847F0",
-    accent_2="#0891B2",
-    accent_soft="#ECE9FF",
-    glow="#7C5CFF",
-    success="#059669",
-    success_soft="#E6F8F1",
-    warning="#B45309",
-    warning_soft="#FEF3C7",
-    danger="#E11D48",
-    danger_soft="#FFF1F4",
-    info="#0284C7",
-    info_soft="#E0F2FE",
-    text="#0F172A",
-    text_muted="#5A6479",
-    text_faint="#64748B",
+    border="#E4E9E2",
+    border_strong="#CFD8CD",
+    accent="#059669",
+    accent_hover="#047857",
+    accent_2="#65A30D",
+    accent_text="#047857",
+    accent_soft="#E7F5EF",
+    glow="#059669",
+    success="#16A34A",
+    success_soft="#E7F6EC",
+    warning="#D97706",
+    warning_soft="#FDF0E3",
+    danger="#DC2626",
+    danger_soft="#FDECEC",
+    info="#57534E",
+    info_soft="#EFECE9",
+    text="#101714",
+    text_muted="#4B5A52",
+    text_faint="#63726A",
+    text_on_accent="#FFFFFF",
 )
 
 COLOR_SETS: dict[str, ColorSet] = {"dark": DARK_COLORS, "light": LIGHT_COLORS}
@@ -149,14 +155,21 @@ MOTION = {
     "slow": 220,
 }
 
-# Deterministic avatar gradients: (start, end). Chosen for contrast on dark.
-AVATAR_GRADIENTS = [
-    ("#7C5CFF", "#22D3EE"),
-    ("#FB7185", "#FBBF24"),
-    ("#34D399", "#22D3EE"),
-    ("#38BDF8", "#7C5CFF"),
-    ("#F472B6", "#7C5CFF"),
-    ("#FBBF24", "#FB7185"),
-    ("#2DD4BF", "#3B82F6"),
-    ("#A78BFA", "#F472B6"),
+# Avatar and category colours. Every value is green, warm or neutral: no blue.
+AVATAR_COLORS = [
+    "#34D399",  # emerald
+    "#A3E635",  # lime
+    "#FBBF24",  # amber
+    "#FB923C",  # orange
+    "#F87171",  # coral
+    "#FB7185",  # rose
+    "#D8A7B1",  # mauve
+    "#D6C7A1",  # sand
+    "#9DB8A0",  # sage
 ]
+
+# Strength meter segments: weak, fair, good, excellent.
+STRENGTH_COLORS = ("#F87171", "#FBBF24", "#A3E635", "#34D399")
+
+# Ink used by QR codes on their white tile. Deliberately theme independent.
+QR_INK = "#0B0D0C"

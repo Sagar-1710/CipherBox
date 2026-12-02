@@ -13,7 +13,7 @@ from app.ui.components.avatar import AvatarTile
 from app.ui.components.buttons import IconButton
 from app.ui.components.elided import ElidedLabel
 from app.ui.theme.colors import palette
-from app.ui.theme.tokens import RADIUS
+from app.ui.theme.tokens import RADIUS, STRENGTH_COLORS
 
 
 class MiniStrength(QWidget):
@@ -26,7 +26,7 @@ class MiniStrength(QWidget):
 
     def paintEvent(self, event) -> None:  # noqa: N802 - Qt naming
         active = palette()
-        colors = [active.danger, active.warning, active.success]
+        colors = [STRENGTH_COLORS[0], STRENGTH_COLORS[1], STRENGTH_COLORS[3]]
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         filled = 0 if self._score < 0 else min(3, self._score // 2 + 1)

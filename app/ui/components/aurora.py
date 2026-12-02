@@ -16,11 +16,11 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QGraphicsDropShadowEffect, QWidget
 
-from app.ui.theme.colors import Palette, palette
+from app.ui.theme.colors import DARK, Palette, palette
 
 
 def accent_gradient(rect: QRectF, active: Palette | None = None) -> QLinearGradient:
-    """The signature violet-to-cyan gradient, running diagonally."""
+    """The signature emerald-to-lime gradient, running diagonally."""
     active = active or palette()
     gradient = QLinearGradient(rect.topLeft(), rect.bottomRight())
     gradient.setColorAt(0.0, QColor(active.accent))
@@ -65,10 +65,11 @@ def paint_backdrop(painter: QPainter, rect: QRectF, active: Palette | None = Non
 def paint_brand_panel(painter: QPainter, rect: QRectF, active: Palette | None = None) -> None:
     """Gradient brand column used by the create-vault split layout."""
     active = active or palette()
+    finite = DARK
     gradient = QLinearGradient(rect.topLeft(), rect.bottomRight())
-    gradient.setColorAt(0.0, QColor("#1B1740"))
-    gradient.setColorAt(0.5, QColor(active.accent).darker(230))
-    gradient.setColorAt(1.0, QColor("#0B2A38"))
+    gradient.setColorAt(0.0, QColor(finite.bg_from))
+    gradient.setColorAt(0.5, QColor(active.accent).darker(320))
+    gradient.setColorAt(1.0, QColor(finite.bg_to))
     path = QPainterPath()
     path.addRoundedRect(rect, 20, 20)
     painter.fillPath(path, gradient)

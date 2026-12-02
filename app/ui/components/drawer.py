@@ -14,7 +14,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QFrame, QVBoxLayout, QWidget
 
-from app.ui.theme.tokens import MOTION, WINDOW
+from app.ui.theme.tokens import MOTION, QR_INK, WINDOW
 
 
 class Drawer(QWidget):
@@ -114,7 +114,9 @@ class Drawer(QWidget):
     def paintEvent(self, event) -> None:  # noqa: N802 - Qt naming
         painter = QPainter(self)
         alpha = int(165 * self._dim)
-        painter.fillRect(self.rect(), QColor(4, 6, 10, alpha))
+        shade = QColor(QR_INK)
+        shade.setAlpha(alpha)
+        painter.fillRect(self.rect(), shade)
         painter.end()
 
     def mousePressEvent(self, event) -> None:  # noqa: N802 - Qt naming

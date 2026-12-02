@@ -23,6 +23,9 @@ def app_font() -> QFont:
     font = QFont()
     font.setFamilies(FONT_FAMILIES)
     font.setPixelSize(14)
+    # Grayscale antialiasing keeps text free of ClearType colour fringes,
+    # which would otherwise introduce blue pixels into screenshots.
+    font.setStyleStrategy(QFont.PreferAntialias | QFont.NoSubpixelAntialias)
     return font
 
 

@@ -47,7 +47,7 @@ class Avatar(QWidget):
         font.setPixelSize(max(12, int(self._size * 0.4)))
         font.setWeight(QFont.DemiBold)
         painter.setFont(font)
-        painter.setPen(QColor(active.accent))
+        painter.setPen(QColor(active.accent_text))
         painter.drawText(self.rect(), Qt.AlignCenter, self._text)
         painter.end()
 

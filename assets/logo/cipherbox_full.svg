@@ -1,28 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="220" viewBox="0 0 760 220" fill="none">
   <defs>
-    <linearGradient id="topFace" x1="128" y1="36" x2="128" y2="130" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#A99BFF"/>
-      <stop offset="1" stop-color="#7C5CFF"/>
+    <linearGradient id="topFace" x1="87" y1="34" x2="128" y2="130" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4CD8A5"/>
+      <stop offset="1" stop-color="#C5F47B"/>
     </linearGradient>
     <linearGradient id="leftFace" x1="46" y1="82" x2="128" y2="222" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#7C5CFF"/>
-      <stop offset="1" stop-color="#4B3AC4"/>
+      <stop stop-color="#34D399"/>
+      <stop offset="1" stop-color="#BEF264"/>
     </linearGradient>
     <linearGradient id="rightFace" x1="128" y1="130" x2="210" y2="222" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#5B6CF0"/>
-      <stop offset="1" stop-color="#22D3EE"/>
+      <stop stop-color="#2CB382"/>
+      <stop offset="1" stop-color="#A2CE55"/>
     </linearGradient>
+    <linearGradient id="wordGradient" x1="206" y1="70" x2="480" y2="140" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#34D399"/>
+      <stop offset="1" stop-color="#BEF264"/>
+    </linearGradient>
+
     <mask id="keyhole">
       <rect width="256" height="256" fill="#ffffff"/>
-      <circle cx="167" cy="121" r="12" fill="#000000"/>
-      <path d="M159 128h16l-3.6 31h-8.8z" fill="#000000"/>
+      <circle cx="87" cy="143" r="13" fill="#000000"/>
+      <path d="M78 150h18l-4 24H82z" fill="#000000"/>
     </mask>
   </defs>
-  <g transform="translate(16 30) scale(0.625)" stroke="#8B84FF" stroke-width="7" stroke-linejoin="round">
+  <g transform="translate(16 30) scale(0.625)" stroke="#0B2A1E" stroke-width="8" stroke-linejoin="round">
     <path d="M128 34 210 82 128 130 46 82Z" fill="url(#topFace)"/>
-    <path d="M46 82 128 130v92L46 174Z" fill="url(#leftFace)"/>
-    <path d="M210 82 128 130v92l82-48Z" fill="url(#rightFace)" mask="url(#keyhole)"/>
+    <path d="M46 82 128 130v92L46 174Z" fill="url(#leftFace)" mask="url(#keyhole)"/>
+    <path d="M210 82 128 130v92l82-48Z" fill="url(#rightFace)"/>
   </g>
-  <text x="206" y="132" font-family="Inter, Segoe UI, sans-serif" font-size="78" font-weight="700" letter-spacing="-1.5"><tspan fill="#F1F5F9">Cipher</tspan><tspan fill="#7C5CFF">Box</tspan></text>
-  <text x="210" y="168" font-family="Inter, Segoe UI, sans-serif" font-size="20" letter-spacing="0.4" fill="#94A3B8">Encrypted password vault</text>
+  <text x="206" y="132" font-family="Inter, Segoe UI, sans-serif" font-size="78" font-weight="700" letter-spacing="-1.5"><tspan fill="#F2F5F3">Cipher</tspan><tspan fill="url(#wordGradient)">Box</tspan></text>
+  <text x="210" y="168" font-family="Inter, Segoe UI, sans-serif" font-size="20" letter-spacing="0.4" fill="#9AA7A0">Encrypted password vault</text>
 </svg>

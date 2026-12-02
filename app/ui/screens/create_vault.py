@@ -36,6 +36,7 @@ from app.ui.components.inputs import (
 )
 from app.ui.components.wordmark import Wordmark
 from app.ui.theme.colors import palette
+from app.ui.theme.tokens import QR_INK
 
 
 def _centered_column(parent: QWidget, width: int = 560) -> tuple[QVBoxLayout, QVBoxLayout]:
@@ -338,7 +339,7 @@ class Stepper(QWidget):
                 painter.setPen(Qt.NoPen)
                 painter.setBrush(gradient)
                 painter.drawEllipse(rect)
-                painter.setPen(QColor("#FFFFFF"))
+                painter.setPen(QColor(active.text_on_accent))
                 font.setPixelSize(11)
                 painter.setFont(font)
                 painter.drawText(rect, Qt.AlignCenter, "\u2713")
@@ -593,7 +594,7 @@ class TotpSetupScreen(QWidget):
         qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=8, border=2)
         qr.add_data(uri)
         qr.make(fit=True)
-        image = qr.make_image(fill_color="#0A0D14", back_color="#FFFFFF").convert("RGB")
+        image = qr.make_image(fill_color=QR_INK, back_color="#FFFFFF").convert("RGB")
         data = image.tobytes("raw", "RGB")
         qimage = QImage(data, image.width, image.height, QImage.Format_RGB888).copy()
         return QPixmap.fromImage(

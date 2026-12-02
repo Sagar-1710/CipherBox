@@ -18,6 +18,7 @@ def make_stylesheet(active: Palette) -> str:
     for name, value in RADIUS.items():
         text = text.replace(f"%RADIUS_{name.upper()}%", str(value))
     # Icon URLs need forward slashes even on Windows.
-    text = text.replace("%CHECK_ICON%", icon_path("check").as_posix())
+    check_name = "check-on-accent" if active.name == "dark" else "check"
+    text = text.replace("%CHECK_ICON%", icon_path(check_name).as_posix())
     text = text.replace("%CHEVRON_DOWN%", icon_path("chevron-down").as_posix())
     return text

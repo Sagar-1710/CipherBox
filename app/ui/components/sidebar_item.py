@@ -118,7 +118,11 @@ class SidebarItem(QAbstractButton):
             )
         elif self._icon_name:
             color = active.accent if checked else (active.text if self._hover else active.text_muted)
-            icon = icons.icon(self._icon_name, color, 20)
+            icon = (
+                icons.duotone_icon(self._icon_name, color, 20)
+                if checked
+                else icons.icon(self._icon_name, color, 20)
+            )
             icon.paint(painter, int(icon_x), int(rect.center().y() - 10), 20, 20)
 
         if not self._compact:
@@ -126,7 +130,13 @@ class SidebarItem(QAbstractButton):
             font.setPixelSize(13)
             font.setWeight(QFont.DemiBold if checked else QFont.Medium)
             painter.setFont(font)
-            painter.setPen(QColor(active.text if (checked or self._hover) else active.text_muted))
+            painter.setPen(
+                QColor(
+                    active.accent_text
+                    if checked
+                    else (active.text if self._hover else active.text_muted)
+                )
+            )
             text_rect = QRectF(46, rect.top(), rect.width() - 46 - 46, rect.height())
             painter.drawText(text_rect, Qt.AlignLeft | Qt.AlignVCenter, self._title)
 
@@ -142,6 +152,6 @@ class SidebarItem(QAbstractButton):
                     QColor(active.accent_soft) if checked else QColor(active.card)
                 )
                 painter.drawRoundedRect(badge_rect, 10, 10)
-                painter.setPen(QColor(active.accent if checked else active.text_muted))
+                painter.setPen(QColor(active.accent_text if checked else active.text_muted))
                 painter.drawText(badge_rect, Qt.AlignCenter, badge_text)
         painter.end()

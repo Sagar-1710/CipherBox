@@ -1,4 +1,4 @@
-"""Active palette derived from the "Midnight Aurora" design tokens."""
+"""Active palette derived from the "Emerald Noir" design tokens."""
 
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ class Palette:
     accent: str
     accent_hover: str
     accent_2: str
+    accent_text: str
     accent_soft: str
     glow: str
     success: str
@@ -37,6 +38,7 @@ class Palette:
     text: str
     text_muted: str
     text_faint: str
+    text_on_accent: str
 
     def tokens(self) -> dict[str, str]:
         """Map token names used in styles.qss to colour values."""
@@ -52,6 +54,8 @@ class Palette:
         tokens["%CARD_HOVER%"] = self.card_hover
         tokens["%BORDER_STRONG%"] = self.border_strong
         tokens["%ACCENT_2%"] = self.accent_2
+        tokens["%ACCENT_TEXT%"] = self.accent_text
+        tokens["%ON_ACCENT%"] = self.text_on_accent
         return tokens
 
 

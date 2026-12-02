@@ -14,7 +14,10 @@ ICON_DIR = ROOT / "assets" / "icons"
 ILLUSTRATION_DIR = ROOT / "assets" / "illustrations"
 LOGO_DIR = ROOT / "assets" / "logo"
 
-STROKE = "#F1F5F9"
+STROKE = "#F2F5F3"
+ACCENT = "#34D399"
+ACCENT_2 = "#BEF264"
+ACCENT_ON = "#06130D"
 
 ICONS: dict[str, str] = {
     "lock": """
@@ -185,60 +188,81 @@ def icon_svg(body: str) -> str:
 
 
 # ------------------------------------------------------------------ brand
-CUBE_GEOMETRY = """
-    <path d="M128 34 210 82 128 130 46 82Z" fill="url(#topFace)"/>
-    <path d="M46 82 128 130v92L46 174Z" fill="url(#leftFace)"/>
-    <path d="M210 82 128 130v92l82-48Z" fill="url(#rightFace)" mask="url(#keyhole)"/>
-"""
-
-GRADIENTS = """
-    <linearGradient id="topFace" x1="128" y1="36" x2="128" y2="130" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#A99BFF"/>
-      <stop offset="1" stop-color="#7C5CFF"/>
-    </linearGradient>
-    <linearGradient id="leftFace" x1="46" y1="82" x2="128" y2="222" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#7C5CFF"/>
-      <stop offset="1" stop-color="#4B3AC4"/>
-    </linearGradient>
-    <linearGradient id="rightFace" x1="128" y1="130" x2="210" y2="222" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#5B6CF0"/>
-      <stop offset="1" stop-color="#22D3EE"/>
-    </linearGradient>
+# The keyhole is centred on the front-left face: its 44 px tall bounds
+# (y 130..174) and 26 px wide bounds (x 74..100) share the face centre (87, 152).
+KEYHOLE_MASK = """
     <mask id="keyhole">
       <rect width="256" height="256" fill="#ffffff"/>
-      <circle cx="167" cy="121" r="12" fill="#000000"/>
-      <path d="M159 128h16l-3.6 31h-8.8z" fill="#000000"/>
+      <circle cx="87" cy="143" r="13" fill="#000000"/>
+      <path d="M78 150h18l-4 24H82z" fill="#000000"/>
     </mask>
 """
 
+CUBE_GEOMETRY = """
+    <path d="M128 34 210 82 128 130 46 82Z" fill="url(#topFace)"/>
+    <path d="M46 82 128 130v92L46 174Z" fill="url(#leftFace)" mask="url(#keyhole)"/>
+    <path d="M210 82 128 130v92l82-48Z" fill="url(#rightFace)"/>
+"""
 
-def logo_icon_svg() -> str:
+GRADIENTS = """
+    <linearGradient id="topFace" x1="87" y1="34" x2="128" y2="130" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4CD8A5"/>
+      <stop offset="1" stop-color="#C5F47B"/>
+    </linearGradient>
+    <linearGradient id="leftFace" x1="46" y1="82" x2="128" y2="222" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#34D399"/>
+      <stop offset="1" stop-color="#BEF264"/>
+    </linearGradient>
+    <linearGradient id="rightFace" x1="128" y1="130" x2="210" y2="222" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2CB382"/>
+      <stop offset="1" stop-color="#A2CE55"/>
+    </linearGradient>
+    <linearGradient id="wordGradient" x1="206" y1="70" x2="480" y2="140" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#34D399"/>
+      <stop offset="1" stop-color="#BEF264"/>
+    </linearGradient>
+""" + KEYHOLE_MASK
+
+LIGHT_GRADIENTS = """
+    <linearGradient id="topFace" x1="87" y1="34" x2="128" y2="130" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#34B98B"/>
+      <stop offset="1" stop-color="#7BB82A"/>
+    </linearGradient>
+    <linearGradient id="leftFace" x1="46" y1="82" x2="128" y2="222" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#059669"/>
+      <stop offset="1" stop-color="#65A30D"/>
+    </linearGradient>
+    <linearGradient id="rightFace" x1="128" y1="130" x2="210" y2="222" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#047F59"/>
+      <stop offset="1" stop-color="#569B0B"/>
+    </linearGradient>
+    <linearGradient id="wordGradient" x1="206" y1="70" x2="480" y2="140" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#059669"/>
+      <stop offset="1" stop-color="#65A30D"/>
+    </linearGradient>
+""" + KEYHOLE_MASK
+
+
+def logo_icon_svg(gradients: str = GRADIENTS, stroke: str = "#0B2A1E") -> str:
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" '
         'viewBox="0 0 256 256" fill="none">\n'
-        "  <defs>" + GRADIENTS + "  </defs>\n"
-        '  <g stroke="#8B84FF" stroke-width="7" stroke-linejoin="round">'
+        "  <defs>" + gradients + "  </defs>\n"
+        f'  <g stroke="{stroke}" stroke-width="6" stroke-linejoin="round">'
         + CUBE_GEOMETRY
         + "  </g>\n</svg>\n"
     )
 
 
-def logo_monochrome_svg() -> str:
-    mask = """
-      <mask id="keyholeMono">
-        <rect width="256" height="256" fill="#ffffff"/>
-        <circle cx="167" cy="121" r="12" fill="#000000"/>
-        <path d="M159 128h16l-3.6 31h-8.8z" fill="#000000"/>
-      </mask>
-    """
+def logo_monochrome_svg(color: str = "#FFFFFF", top_opacity: str = "0.78") -> str:
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" '
         'viewBox="0 0 256 256" fill="none">\n'
-        "  <defs>" + mask + "  </defs>\n"
-        '  <g fill="#FFFFFF">\n'
-        '    <path d="M128 34 210 82 128 130 46 82Z" fill-opacity="0.75"/>\n'
-        '    <path d="M46 82 128 130v92L46 174Z"/>\n'
-        '    <path d="M210 82 128 130v92l82-48Z" mask="url(#keyholeMono)"/>\n'
+        "  <defs>" + KEYHOLE_MASK + "  </defs>\n"
+        f'  <g fill="{color}" stroke="{color}" stroke-width="2" stroke-linejoin="round">\n'
+        f'    <path d="M128 34 210 82 128 130 46 82Z" fill-opacity="{top_opacity}"/>\n'
+        '    <path d="M46 82 128 130v92L46 174Z" mask="url(#keyhole)"/>\n'
+        '    <path d="M210 82 128 130v92l82-48Z" fill-opacity="0.9"/>\n'
         "  </g>\n</svg>\n"
     )
 
@@ -249,14 +273,15 @@ def logo_full_svg() -> str:
         'viewBox="0 0 760 220" fill="none">\n'
         "  <defs>" + GRADIENTS + "  </defs>\n"
         '  <g transform="translate(16 30) scale(0.625)" '
-        'stroke="#8B84FF" stroke-width="7" stroke-linejoin="round">'
+        'stroke="#0B2A1E" stroke-width="8" stroke-linejoin="round">'
         + CUBE_GEOMETRY
         + "  </g>\n"
         '  <text x="206" y="132" font-family="Inter, Segoe UI, sans-serif" '
         'font-size="78" font-weight="700" letter-spacing="-1.5">'
-        '<tspan fill="#F1F5F9">Cipher</tspan><tspan fill="#7C5CFF">Box</tspan></text>\n'
+        '<tspan fill="#F2F5F3">Cipher</tspan>'
+        '<tspan fill="url(#wordGradient)">Box</tspan></text>\n'
         '  <text x="210" y="168" font-family="Inter, Segoe UI, sans-serif" '
-        'font-size="20" letter-spacing="0.4" fill="#94A3B8">'
+        'font-size="20" letter-spacing="0.4" fill="#9AA7A0">'
         "Encrypted password vault</text>\n"
         "</svg>\n"
     )
@@ -269,10 +294,15 @@ def illustration_svg(viewbox: str, body: str, opacity: float = 0.55) -> str:
         f'viewBox="{viewbox}" fill="none">\n'
         "  <defs>\n"
         '    <linearGradient id="aurora" x1="0" y1="0" x2="1" y2="1">\n'
-        '      <stop stop-color="#7C5CFF"/>\n'
-        '      <stop offset="1" stop-color="#22D3EE"/>\n'
+        f'      <stop stop-color="{ACCENT}"/>\n'
+        f'      <stop offset="1" stop-color="{ACCENT_2}"/>\n'
         "    </linearGradient>\n"
+        '    <radialGradient id="blob" cx="0.5" cy="0.5" r="0.5">\n'
+        f'      <stop stop-color="{ACCENT}" stop-opacity="0.22"/>\n'
+        f'      <stop offset="1" stop-color="{ACCENT}" stop-opacity="0"/>\n'
+        "    </radialGradient>\n"
         "  </defs>\n"
+        '  <ellipse cx="120" cy="96" rx="98" ry="72" fill="url(#blob)"/>\n'
         f'  <g stroke="url(#aurora)" stroke-width="2.2" stroke-linecap="round" '
         f'stroke-linejoin="round" opacity="{opacity}">\n{body.strip()}\n  </g>\n'
         "</svg>\n"
@@ -329,16 +359,26 @@ def main() -> None:
     LOGO_DIR.mkdir(parents=True, exist_ok=True)
     for name, body in ICONS.items():
         (ICON_DIR / f"{name}.svg").write_text(icon_svg(body), encoding="utf-8")
+    (ICON_DIR / "check-on-accent.svg").write_text(
+        icon_svg('<path d="m5 12.5 4.5 4.5L19 7"/>').replace(STROKE, ACCENT_ON),
+        encoding="utf-8",
+    )
     for name, svg in ILLUSTRATIONS.items():
         (ILLUSTRATION_DIR / f"{name}.svg").write_text(svg, encoding="utf-8")
     (LOGO_DIR / "cipherbox.svg").write_text(logo_icon_svg(), encoding="utf-8")
+    (LOGO_DIR / "cipherbox_light.svg").write_text(
+        logo_icon_svg(LIGHT_GRADIENTS, "#063D2B"), encoding="utf-8"
+    )
     (LOGO_DIR / "cipherbox_monochrome.svg").write_text(
-        logo_monochrome_svg(), encoding="utf-8"
+        logo_monochrome_svg("#FFFFFF", "0.78"), encoding="utf-8"
+    )
+    (LOGO_DIR / "cipherbox_monochrome_black.svg").write_text(
+        logo_monochrome_svg("#000000", "0.70"), encoding="utf-8"
     )
     (LOGO_DIR / "cipherbox_full.svg").write_text(logo_full_svg(), encoding="utf-8")
-    print(f"Wrote {len(ICONS)} icons to {ICON_DIR}")
+    print(f"Wrote {len(ICONS) + 1} icons to {ICON_DIR}")
     print(f"Wrote {len(ILLUSTRATIONS)} illustrations to {ILLUSTRATION_DIR}")
-    print(f"Wrote 3 logo variants to {LOGO_DIR}")
+    print(f"Wrote 5 logo variants to {LOGO_DIR}")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-/* CipherBox "Midnight Aurora" stylesheet.
+/* CipherBox "Emerald Noir" stylesheet.
    Tokens such as %BG% are replaced at runtime by theme/stylesheet.py. */
 
 QWidget {
@@ -72,7 +72,7 @@ QLabel#SectionLabel {
 }
 
 QLabel#AccentText {
-    color: %ACCENT%;
+    color: %ACCENT_TEXT%;
 }
 
 QLabel#DangerText {
@@ -117,7 +117,7 @@ QLabel#Chip {
 
 QLabel#CountPill {
     background: %ACCENT_SOFT%;
-    color: %TEXT%;
+    color: %ACCENT_TEXT%;
     border: none;
     border-radius: 10px;
     padding: 3px 9px;
@@ -290,7 +290,7 @@ QPushButton[kind="danger"]:hover {
 
 QPushButton[kind="dangerSolid"] {
     background: %DANGER%;
-    color: #FFFFFF;
+    color: %ON_ACCENT%;
     border: 1px solid %DANGER%;
 }
 
@@ -340,7 +340,7 @@ QPushButton[kind="filter"]:hover {
 QPushButton[kind="filter"]:checked {
     background: %ACCENT_SOFT%;
     border-color: %ACCENT_SOFT%;
-    color: %TEXT%;
+    color: %ACCENT_TEXT%;
     font-weight: 600;
 }
 
@@ -362,7 +362,7 @@ QPushButton#NavButton:hover {
 
 QPushButton#NavButton:checked {
     background: %ACCENT_SOFT%;
-    color: %TEXT%;
+    color: %ACCENT_TEXT%;
     font-weight: 600;
 }
 
@@ -396,7 +396,7 @@ QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QSpinBox {
     border-radius: %RADIUS_INPUT%px;
     padding: 9px 12px;
     selection-background-color: %ACCENT%;
-    selection-color: #FFFFFF;
+    selection-color: %ON_ACCENT%;
 }
 
 QLineEdit:hover, QTextEdit:hover, QPlainTextEdit:hover, QComboBox:hover {
@@ -404,7 +404,7 @@ QLineEdit:hover, QTextEdit:hover, QPlainTextEdit:hover, QComboBox:hover {
 }
 
 QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus, QComboBox:focus {
-    border: 1px solid %ACCENT%;
+    border: 2px solid %ACCENT%;
 }
 
 QLineEdit:disabled, QTextEdit:disabled, QComboBox:disabled {
@@ -459,7 +459,7 @@ QComboBox QAbstractItemView {
     border-radius: 10px;
     padding: 4px;
     selection-background-color: %ACCENT_SOFT%;
-    selection-color: %TEXT%;
+    selection-color: %ACCENT_TEXT%;
     outline: none;
 }
 

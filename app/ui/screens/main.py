@@ -1,4 +1,4 @@
-"""Main vault screen: sidebar, entry list and the "Midnight Aurora" detail view."""
+"""Main vault screen: sidebar, entry list and the "Emerald Noir" detail view."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ from app.db.models import Entry
 from app.services.clipboard import ClipboardService
 from app.ui.components import icons
 from app.ui.components.aurora import apply_shadow
-from app.ui.components.avatar import AvatarTile, gradient_for
+from app.ui.components.avatar import AvatarTile, color_for
 from app.ui.components.buttons import AppButton, IconButton
 from app.ui.components.cards import Card, Chip
 from app.ui.components.chips import CountPill, FilterChip
@@ -681,7 +681,7 @@ class VaultScreen(QWidget):
             counts[entry.category] = counts.get(entry.category, 0) + 1
         self._clear_categories()
         for category in sorted(counts, key=str.casefold):
-            dot = gradient_for(category)[0]
+            dot = color_for(category)
             item = SidebarItem(
                 category,
                 dot_color=dot,

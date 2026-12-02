@@ -13,7 +13,12 @@ import os
 import sys
 from pathlib import Path
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# The Windows platform plugin provides real font families for the preview;
+# the offscreen plugin has no fonts and renders the wordmark as boxes.
+if sys.platform == "win32":
+    os.environ.setdefault("QT_QPA_PLATFORM", "windows")
+else:
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -33,12 +38,13 @@ from PySide6.QtGui import (  # noqa: E402
 from PySide6.QtSvg import QSvgRenderer  # noqa: E402
 
 LOGO_DIR = ROOT / "assets" / "logo"
-ACCENT = QColor("#7C5CFF")
-ACCENT_2 = QColor("#22D3EE")
-TEXT = QColor("#F1F5F9")
-MUTED = QColor("#94A3B8")
-BG = QColor("#0A0D14")
-BORDER = QColor("#232B3D")
+ACCENT = QColor("#34D399")
+ACCENT_2 = QColor("#BEF264")
+TEXT = QColor("#F2F5F3")
+MUTED = QColor("#9AA7A0")
+BG = QColor("#0B0D0C")
+BORDER = QColor("#232927")
+ICO_SIZES = [16, 32, 48, 64, 128, 256]
 
 
 def render_svg(svg_path: Path, size: int) -> QImage:
@@ -63,7 +69,7 @@ def save_ico() -> None:
     with Image.open(LOGO_DIR / "cipherbox_256.png") as image:
         image.save(
             LOGO_DIR / "cipherbox.ico",
-            sizes=[(16, 16), (32, 32), (48, 48), (256, 256)],
+            sizes=[(size, size) for size in ICO_SIZES],
         )
     (LOGO_DIR / "cipherbox_256.png").unlink(missing_ok=True)
 
