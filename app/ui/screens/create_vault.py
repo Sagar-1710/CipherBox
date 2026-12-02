@@ -1,21 +1,20 @@
-"""Vault creation and two-factor authentication setup."""
+"""Vault creation with a brand panel, and the stepped 2FA setup."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 import qrcode
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtCore import QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QImage, QLinearGradient, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QFileDialog,
-    QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
-    QPushButton,
+    QScrollArea,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -25,9 +24,17 @@ from app.core import totp
 from app.core.vault import MIN_MASTER_PASSWORD_LENGTH, VaultCreation, VaultService
 from app.services.clipboard import ClipboardService
 from app.ui.components import icons
+from app.ui.components.aurora import apply_shadow, paint_brand_panel
 from app.ui.components.buttons import AppButton, IconButton
 from app.ui.components.cards import Card, Divider
-from app.ui.components.inputs import LabeledField, OtpInput, PasswordField, StrengthMeter
+from app.ui.components.inputs import (
+    LabeledField,
+    OtpInput,
+    PasswordChecklist,
+    PasswordField,
+    StrengthMeter,
+)
+from app.ui.components.wordmark import Wordmark
 from app.ui.theme.colors import palette
 
 
@@ -52,6 +59,78 @@ def _centered_column(parent: QWidget, width: int = 560) -> tuple[QVBoxLayout, QV
     return outer, column
 
 
+class _Feature(QWidget):
+    def __init__(self, icon_name: str, title: str, caption: str, parent=None) -> None:
+        super().__init__(parent)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(14)
+        badge = QLabel()
+        badge.setFixedSize(38, 38)
+        badge.setAlignment(Qt.AlignCenter)
+        badge.setPixmap(icons.pixmap(icon_name, "#FFFFFF", 19))
+        badge.setStyleSheet(
+            "background: rgba(255,255,255,0.14); border-radius: 12px;"
+        )
+        row.addWidget(badge, alignment=Qt.AlignTop)
+        text = QVBoxLayout()
+        text.setSpacing(2)
+        heading = QLabel(title)
+        heading.setStyleSheet("color: #FFFFFF; font-weight: 600; font-size: 14px;")
+        text.addWidget(heading)
+        body = QLabel(caption)
+        body.setStyleSheet("color: rgba(255,255,255,0.72); font-size: 12px;")
+        body.setWordWrap(True)
+        text.addWidget(body)
+        row.addLayout(text, 1)
+
+
+class BrandPanel(QWidget):
+    """Gradient brand column with the three local-security promises."""
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setMinimumWidth(320)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(34, 36, 34, 34)
+        layout.setSpacing(0)
+        layout.addStretch(1)
+
+        logo = QLabel()
+        logo.setPixmap(icons.logo_pixmap(58))
+        layout.addWidget(logo)
+        layout.addSpacing(12)
+        wordmark = Wordmark(30)
+        layout.addWidget(wordmark)
+
+        tagline = QLabel("A quiet, private place for every password.")
+        tagline.setStyleSheet("color: rgba(255,255,255,0.75); font-size: 13px;")
+        tagline.setWordWrap(True)
+        layout.addWidget(tagline)
+        layout.addSpacing(34)
+
+        for icon_name, title, caption in (
+            ("shield-check", "Encrypted locally", "AES-256-GCM data with an Argon2id-derived key."),
+            ("key", "Two-factor protected", "TOTP codes plus ten single-use recovery codes."),
+            ("cloud-off", "No cloud", "No accounts, no telemetry, nothing leaves this PC."),
+        ):
+            layout.addWidget(_Feature(icon_name, title, caption))
+            layout.addSpacing(16)
+        layout.addStretch(1)
+
+        note = QLabel("Your master password is never stored.")
+        note.setStyleSheet("color: rgba(255,255,255,0.55); font-size: 11px;")
+        layout.addWidget(note)
+
+    def paintEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        paint_brand_panel(painter, QRectF(self.rect()), palette())
+        painter.setPen(QPen(QColor(255, 255, 255, 40), 1))
+        painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 20, 20)
+        painter.end()
+
+
 class CreateVaultScreen(QWidget):
     """First-run screen: choose the master password."""
 
@@ -62,30 +141,57 @@ class CreateVaultScreen(QWidget):
         self.setObjectName("Page")
         self._vault = vault
 
-        _, column = _centered_column(self, 560)
-        column.setAlignment(Qt.AlignHCenter)
+        root = QHBoxLayout(self)
+        root.setContentsMargins(24, 24, 24, 24)
+        root.setSpacing(24)
+        root.addWidget(BrandPanel(), 5)
 
-        logo = QLabel()
-        logo.setPixmap(icons.logo_pixmap(56))
-        logo.setAlignment(Qt.AlignCenter)
-        column.addWidget(logo)
+        right = QWidget()
+        right_layout = QVBoxLayout(right)
+        right_layout.setContentsMargins(0, 0, 0, 0)
+        right_layout.setSpacing(0)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        holder = QWidget()
+        holder_layout = QVBoxLayout(holder)
+        holder_layout.setContentsMargins(12, 18, 12, 18)
+        holder_layout.setSpacing(0)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        column = QWidget()
+        column.setFixedWidth(430)
+        form = QVBoxLayout(column)
+        form.setContentsMargins(0, 0, 0, 0)
+        form.setSpacing(14)
+        form.setAlignment(Qt.AlignTop)
+        row.addWidget(column)
+        row.addStretch(1)
+        holder_layout.addStretch(1)
+        holder_layout.addLayout(row)
+        holder_layout.addStretch(1)
+        scroll.setWidget(holder)
+        right_layout.addWidget(scroll, 1)
+        root.addWidget(right, 6)
 
         title = QLabel("Create your vault")
         title.setObjectName("Title")
-        title.setAlignment(Qt.AlignCenter)
-        column.addWidget(title)
+        form.addWidget(title)
 
         subtitle = QLabel(
             "Choose one strong master password. It encrypts everything in CipherBox "
             "and is never stored anywhere."
         )
         subtitle.setObjectName("Muted")
-        subtitle.setAlignment(Qt.AlignCenter)
         subtitle.setWordWrap(True)
-        column.addWidget(subtitle)
-        column.addSpacing(6)
+        form.addWidget(subtitle)
+        form.addSpacing(4)
 
-        card = Card(margins=(24, 22, 24, 22), spacing=16)
+        card = Card(margins=(24, 22, 24, 22), spacing=14)
+        apply_shadow(card, blur=30, dy=8, alpha=80)
+
         self.password = PasswordField("Master password")
         self.password_field = LabeledField("Master password", self.password)
         card.add(self.password_field)
@@ -96,6 +202,9 @@ class CreateVaultScreen(QWidget):
 
         self.meter = StrengthMeter()
         card.add(self.meter)
+
+        self.checklist = PasswordChecklist()
+        card.add(self.checklist)
 
         hint = QLabel(
             f"Use at least {MIN_MASTER_PASSWORD_LENGTH} characters. A long passphrase "
@@ -113,10 +222,11 @@ class CreateVaultScreen(QWidget):
         card.add(self.error)
 
         self.create_button = AppButton("Create vault", "primary")
-        self.create_button.setMinimumHeight(44)
+        self.create_button.setMinimumHeight(46)
         self.create_button.clicked.connect(self._create)
         card.add(self.create_button)
-        column.addWidget(card)
+        form.addWidget(card)
+        form.addStretch(1)
 
         footnote = QLabel(
             "Your master password cannot be recovered. Keep a copy somewhere safe."
@@ -124,7 +234,7 @@ class CreateVaultScreen(QWidget):
         footnote.setObjectName("Faint")
         footnote.setAlignment(Qt.AlignCenter)
         footnote.setWordWrap(True)
-        column.addWidget(footnote)
+        form.addWidget(footnote)
 
         self.password.textChanged.connect(self._on_password_changed)
         self.confirm.returnPressed.connect(self._create)
@@ -132,12 +242,14 @@ class CreateVaultScreen(QWidget):
 
     def _on_password_changed(self, text: str) -> None:
         self.meter.set_password(text)
+        self.checklist.set_password(text)
         self.error.hide()
 
     def reset(self) -> None:
         self.password.clear()
         self.confirm.clear()
         self.meter.set_password("")
+        self.checklist.set_password("")
         self.error.hide()
         self.password.setFocus()
 
@@ -177,6 +289,92 @@ class CreateVaultScreen(QWidget):
         self.vault_created.emit(creation)
 
 
+class Stepper(QWidget):
+    """Four-step progress rail for the 2FA setup."""
+
+    STEPS = ("Password", "Scan", "Verify", "Recovery")
+
+    def __init__(self, current: int = 0, parent=None) -> None:
+        super().__init__(parent)
+        self._current = current
+        self.setFixedHeight(58)
+        self.setMinimumWidth(440)
+
+    def set_current(self, index: int) -> None:
+        self._current = index
+        self.update()
+
+    def sizeHint(self) -> QSize:  # noqa: N802 - Qt naming
+        return QSize(520, 58)
+
+    def paintEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        active = palette()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        count = len(self.STEPS)
+        margin = 26
+        span = self.width() - margin * 2
+        step = span / (count - 1)
+        centers = [margin + index * step for index in range(count)]
+        radius = 13
+
+        for index in range(count - 1):
+            x1 = centers[index] + radius + 5
+            x2 = centers[index + 1] - radius - 5
+            painter.setPen(QPen(QColor(active.border_strong), 2, Qt.SolidLine, Qt.RoundCap))
+            if index < self._current:
+                painter.setPen(QPen(QColor(active.accent), 2, Qt.SolidLine, Qt.RoundCap))
+            painter.drawLine(int(x1), radius + 8, int(x2), radius + 8)
+
+        font = QFont(self.font())
+        font.setPixelSize(10)
+        font.setWeight(QFont.DemiBold)
+        for index, center in enumerate(centers):
+            rect = QRectF(center - radius, 8, radius * 2, radius * 2)
+            if index < self._current:
+                gradient = QLinearGradient(rect.topLeft(), rect.bottomRight())
+                gradient.setColorAt(0.0, QColor(active.accent))
+                gradient.setColorAt(1.0, QColor(active.accent_2))
+                painter.setPen(Qt.NoPen)
+                painter.setBrush(gradient)
+                painter.drawEllipse(rect)
+                painter.setPen(QColor("#FFFFFF"))
+                font.setPixelSize(11)
+                painter.setFont(font)
+                painter.drawText(rect, Qt.AlignCenter, "\u2713")
+            elif index == self._current:
+                painter.setPen(QPen(QColor(active.accent), 2))
+                painter.setBrush(QColor(active.accent_soft))
+                painter.drawEllipse(rect)
+                painter.setPen(QColor(active.text))
+                font.setPixelSize(11)
+                painter.setFont(font)
+                painter.drawText(rect, Qt.AlignCenter, str(index + 1))
+            else:
+                painter.setPen(QPen(QColor(active.border_strong), 1.5))
+                painter.setBrush(QColor(active.card))
+                painter.drawEllipse(rect)
+                painter.setPen(QColor(active.text_muted))
+                font.setPixelSize(11)
+                painter.setFont(font)
+                painter.drawText(rect, Qt.AlignCenter, str(index + 1))
+
+            font.setPixelSize(10)
+            font.setWeight(QFont.Medium)
+            painter.setFont(font)
+            painter.setPen(
+                QColor(
+                    active.text
+                    if index <= self._current
+                    else active.text_muted
+                )
+            )
+            painter.drawText(
+                QRectF(center - 50, 38, 100, 16), Qt.AlignCenter, self.STEPS[index].upper()
+            )
+        painter.end()
+
+
 class TotpSetupScreen(QWidget):
     """Step 1: scan the QR code. Step 2: save recovery codes."""
 
@@ -189,17 +387,25 @@ class TotpSetupScreen(QWidget):
         self._clipboard = clipboard
         self._creation: VaultCreation | None = None
 
-        _, column = _centered_column(self, 640)
+        _, column = _centered_column(self, 660)
 
         self.logo = QLabel()
-        self.logo.setPixmap(icons.logo_pixmap(44))
+        self.logo.setPixmap(icons.logo_pixmap(42))
         self.logo.setAlignment(Qt.AlignCenter)
         column.addWidget(self.logo)
+
+        self.stepper = Stepper(1)
+        column.addWidget(self.stepper)
 
         self.stack = QStackedWidget()
         column.addWidget(self.stack)
         self.stack.addWidget(self._build_scan_step())
         self.stack.addWidget(self._build_recovery_step())
+        self.stack.currentChanged.connect(self._sync_step)
+        self._sync_step(0)
+
+    def _sync_step(self, index: int) -> None:
+        self.stepper.set_current(3 if index == 1 else 1)
 
     # ------------------------------------------------------------ step one
     def _build_scan_step(self) -> QWidget:
@@ -223,19 +429,21 @@ class TotpSetupScreen(QWidget):
         layout.addWidget(subtitle)
 
         card = Card(margins=(24, 22, 24, 22), spacing=16)
+        apply_shadow(card, blur=30, dy=8, alpha=80)
         row = QHBoxLayout()
-        row.setSpacing(22)
+        row.setSpacing(24)
 
         self.qr_label = QLabel()
-        self.qr_label.setFixedSize(216, 216)
+        self.qr_label.setFixedSize(224, 224)
         self.qr_label.setAlignment(Qt.AlignCenter)
         self.qr_label.setStyleSheet(
-            "background: #FFFFFF; border-radius: 16px; padding: 8px;"
+            "background: #FFFFFF; border-radius: 18px; padding: 10px;"
         )
+        apply_shadow(self.qr_label, blur=30, dy=0, alpha=90, color=QColor(palette().accent))
         row.addWidget(self.qr_label, alignment=Qt.AlignTop)
 
         right = QVBoxLayout()
-        right.setSpacing(8)
+        right.setSpacing(9)
         secret_caption = QLabel("SETUP KEY")
         secret_caption.setObjectName("FieldLabel")
         right.addWidget(secret_caption)
@@ -252,9 +460,7 @@ class TotpSetupScreen(QWidget):
         secret_row.addWidget(copy_secret, alignment=Qt.AlignTop)
         right.addLayout(secret_row)
 
-        hint = QLabel(
-            "Enter the six-digit code shown in your app to confirm the setup."
-        )
+        hint = QLabel("Enter the six-digit code shown in your app to confirm the setup.")
         hint.setObjectName("Faint")
         hint.setWordWrap(True)
         right.addWidget(hint)
@@ -272,10 +478,9 @@ class TotpSetupScreen(QWidget):
         self.scan_error.setWordWrap(True)
         self.scan_error.hide()
         right.addWidget(self.scan_error)
-        right.addStretch(1)
 
         self.verify_button = AppButton("Verify and continue", "primary")
-        self.verify_button.setMinimumHeight(42)
+        self.verify_button.setMinimumHeight(44)
         self.verify_button.clicked.connect(self._verify)
         right.addWidget(self.verify_button)
 
@@ -315,6 +520,7 @@ class TotpSetupScreen(QWidget):
         layout.addWidget(subtitle)
 
         card = Card(margins=(24, 22, 24, 22), spacing=14)
+        apply_shadow(card, blur=30, dy=8, alpha=80)
         grid = QGridLayout()
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(8)
@@ -358,7 +564,7 @@ class TotpSetupScreen(QWidget):
         card.body.addWidget(self.recovery_status)
 
         self.finish_button = AppButton("Enter vault", "primary")
-        self.finish_button.setMinimumHeight(44)
+        self.finish_button.setMinimumHeight(46)
         self.finish_button.setEnabled(False)
         self.finish_button.clicked.connect(self.finished.emit)
         card.body.addWidget(self.finish_button)
@@ -381,17 +587,17 @@ class TotpSetupScreen(QWidget):
         self.otp.setFocus()
 
     def refresh_icon(self) -> None:
-        self.logo.setPixmap(icons.logo_pixmap(44))
+        self.logo.setPixmap(icons.logo_pixmap(42))
 
     def _qr_pixmap(self, uri: str) -> QPixmap:
         qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=8, border=2)
         qr.add_data(uri)
         qr.make(fit=True)
-        image = qr.make_image(fill_color="#0F1117", back_color="#FFFFFF").convert("RGB")
+        image = qr.make_image(fill_color="#0A0D14", back_color="#FFFFFF").convert("RGB")
         data = image.tobytes("raw", "RGB")
         qimage = QImage(data, image.width, image.height, QImage.Format_RGB888).copy()
         return QPixmap.fromImage(
-            qimage.scaled(196, 196, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            qimage.scaled(204, 204, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         )
 
     def _copy_secret(self) -> None:

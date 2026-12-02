@@ -6,11 +6,11 @@ QWidget {
     font-size: 14px;
 }
 
-QMainWindow, QDialog, QWidget#ContentRoot, QWidget#Page {
+QMainWindow, QDialog, QWidget#ContentRoot {
     background: %BG%;
 }
 
-QWidget#Transparent, QWidget#PageBody {
+QWidget#Transparent, QWidget#PageBody, QWidget#Page {
     background: transparent;
 }
 
@@ -58,14 +58,14 @@ QLabel#Caption {
 }
 
 QLabel#FieldLabel {
-    color: %FAINT%;
+    color: %MUTED%;
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 1px;
 }
 
 QLabel#SectionLabel {
-    color: %FAINT%;
+    color: %MUTED%;
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 1px;
@@ -117,7 +117,7 @@ QLabel#Chip {
 
 QLabel#CountPill {
     background: %ACCENT_SOFT%;
-    color: %ACCENT%;
+    color: %TEXT%;
     border: none;
     border-radius: 10px;
     padding: 3px 9px;
@@ -301,12 +301,12 @@ QPushButton[kind="dangerSolid"]:hover {
 QPushButton[kind="link"] {
     background: transparent;
     border: 1px solid transparent;
-    color: %ACCENT%;
+    color: %ACCENT_HOVER%;
     padding: 4px 6px;
 }
 
 QPushButton[kind="link"]:hover {
-    color: %ACCENT_HOVER%;
+    color: %TEXT%;
     text-decoration: underline;
 }
 

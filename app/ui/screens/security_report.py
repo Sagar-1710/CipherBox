@@ -27,7 +27,9 @@ def _age_days(value: str | None) -> int | None:
     return (datetime.now(timezone.utc) - moment).days
 
 
-def _stat_card(title: str, count: int, description: str) -> QWidget:
+def _stat_card(
+    title: str, count: int, description: str, on_review=None
+) -> QWidget:
     card = Card(margins=(18, 16, 18, 16), spacing=4)
     header = QHBoxLayout()
     header.setSpacing(8)
@@ -35,7 +37,10 @@ def _stat_card(title: str, count: int, description: str) -> QWidget:
     value.setObjectName("Title")
     header.addWidget(value)
     header.addStretch(1)
-    header.addWidget(AppButton("Review", "link"))
+    review = AppButton("Review", "link")
+    if on_review is not None:
+        review.clicked.connect(on_review)
+    header.addWidget(review)
     card.body.addLayout(header)
     name = QLabel(title)
     name.setStyleSheet("font-weight: 600;")
@@ -98,18 +103,48 @@ class SecurityReportDialog(FramelessDialog):
         hero.addLayout(summary, 1)
         self.content.addLayout(hero)
 
+        self._review = QLabel("")
+        self._review.setObjectName("InfoBanner")
+        self._review.setWordWrap(True)
+        self._review.hide()
+
+        def review(entries_list, empty_text: str) -> None:
+            if not entries_list:
+                self._review.setText(empty_text)
+            else:
+                names = ", ".join(entry.site for entry in entries_list[:8])
+                more = "" if len(entries_list) <= 8 else f" and {len(entries_list) - 8} more"
+                self._review.setText(f"Review these entries: {names}{more}.")
+            self._review.show()
+
         stats = QHBoxLayout()
         stats.setSpacing(12)
         stats.addWidget(
-            _stat_card("Weak passwords", len(weak), "Fewer than 2 strength segments.")
+            _stat_card(
+                "Weak passwords",
+                len(weak),
+                "Fewer than 2 strength segments.",
+                lambda: review(weak, "No weak passwords. Every saved secret has decent strength."),
+            )
         )
         stats.addWidget(
-            _stat_card("Reused passwords", len(reused), "The same secret on several sites.")
+            _stat_card(
+                "Reused passwords",
+                len(reused),
+                "The same secret on several sites.",
+                lambda: review(reused, "No reused passwords. Every login has a unique secret."),
+            )
         )
         stats.addWidget(
-            _stat_card("Old passwords", len(old), "Not changed in the last 180 days.")
+            _stat_card(
+                "Old passwords",
+                len(old),
+                "Not changed in the last 180 days.",
+                lambda: review(old, "No old passwords. Everything was updated recently."),
+            )
         )
         self.content.addLayout(stats)
+        self.add_widget(self._review)
 
         foot = QLabel(
             "The score is calculated on this PC from the decrypted entries. "

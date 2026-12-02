@@ -1,15 +1,16 @@
-"""Frameless dialogs used for entry editing, generator, settings and confirmations."""
+"""Frameless dialogs used for generator, settings and confirmations."""
 
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QGuiApplication
 from PySide6.QtWidgets import (
     QDialog,
     QFrame,
     QGraphicsDropShadowEffect,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QVBoxLayout,
     QWidget,
 )
@@ -62,8 +63,8 @@ class FramelessDialog(QDialog):
         self._card.setObjectName("DialogCard")
         shadow = QGraphicsDropShadowEffect(self)
         shadow.setBlurRadius(48)
-        shadow.setOffset(0, 14)
-        shadow.setColor(QColor(0, 0, 0, 140))
+        shadow.setOffset(0, 16)
+        shadow.setColor(QColor(0, 0, 0, 150))
         self._card.setGraphicsEffect(shadow)
         outer.addWidget(self._card)
 
@@ -88,6 +89,23 @@ class FramelessDialog(QDialog):
         banner.hide()
         self.content.addWidget(banner)
         return banner
+
+    def showEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        super().showEvent(event)
+        parent = self.parentWidget()
+        screen = QGuiApplication.screenAt(self.pos()) or QGuiApplication.primaryScreen()
+        if screen is None:
+            return
+        if parent is not None and parent.isVisible():
+            target = parent.window().geometry().center()
+        else:
+            target = screen.availableGeometry().center()
+        frame = self.frameGeometry()
+        frame.moveCenter(target)
+        available = screen.availableGeometry()
+        x = min(max(frame.left(), available.left() + 12), available.right() - frame.width() - 12)
+        y = min(max(frame.top(), available.top() + 12), available.bottom() - frame.height() - 12)
+        self.move(x, y)
 
 
 def confirm(
@@ -117,3 +135,40 @@ def confirm(
 
     accept.setDefault(True)
     return dialog.exec() == QDialog.Accepted
+
+
+def prompt_text(
+    parent: QWidget | None,
+    title: str,
+    message: str,
+    placeholder: str = "",
+    confirm_text: str = "Create",
+) -> str | None:
+    """Ask for one line of text. Returns None when cancelled."""
+    dialog = FramelessDialog(parent, title, width=420)
+    label = QLabel(message)
+    label.setObjectName("Muted")
+    label.setWordWrap(True)
+    dialog.add_widget(label)
+
+    field = QLineEdit()
+    field.setPlaceholderText(placeholder)
+    field.setMinimumHeight(44)
+    dialog.add_widget(field)
+
+    row = QHBoxLayout()
+    row.setSpacing(10)
+    row.addStretch(1)
+    cancel = AppButton("Cancel", "ghost")
+    accept = AppButton(confirm_text, "primary")
+    cancel.clicked.connect(dialog.reject)
+    accept.clicked.connect(dialog.accept)
+    field.returnPressed.connect(dialog.accept)
+    row.addWidget(cancel)
+    row.addWidget(accept)
+    dialog.content.addLayout(row)
+
+    field.setFocus()
+    if dialog.exec() == QDialog.Accepted:
+        return field.text().strip()
+    return None

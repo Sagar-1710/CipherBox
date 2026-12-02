@@ -315,7 +315,7 @@ class PasswordChecklist(QWidget):
     """Master password requirements that tick off as they are met."""
 
     CHECKS = (
-        ("At least 12 characters", lambda p: len(p) >= 12),
+        ("At least 8 characters", lambda p: len(p) >= 8),
         ("Upper and lower case", lambda p: any(c.isupper() for c in p) and any(c.islower() for c in p)),
         ("At least one number", lambda p: any(c.isdigit() for c in p)),
         ("At least one symbol", lambda p: any(not c.isalnum() for c in p)),

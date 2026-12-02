@@ -11,6 +11,7 @@ from app.db.models import Entry
 from app.ui.components.aurora import draw_gradient_border
 from app.ui.components.avatar import AvatarTile
 from app.ui.components.buttons import IconButton
+from app.ui.components.elided import ElidedLabel
 from app.ui.theme.colors import palette
 from app.ui.theme.tokens import RADIUS
 
@@ -67,19 +68,15 @@ class EntryCard(QFrame):
         text_column.setSpacing(3)
         text_column.setContentsMargins(0, 0, 0, 0)
 
-        title = QLabel(entry.site or "Untitled")
-        title.setTextFormat(Qt.PlainText)
+        title = ElidedLabel(entry.site or "Untitled")
         title.setStyleSheet("font-weight: 600; font-size: 14px;")
         title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        title.setToolTip(entry.site)
         text_column.addWidget(title)
 
         subtitle_text = entry.username or entry.category or "No username"
-        subtitle = QLabel(subtitle_text)
-        subtitle.setTextFormat(Qt.PlainText)
+        subtitle = ElidedLabel(subtitle_text)
         subtitle.setObjectName("Caption")
         subtitle.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        subtitle.setToolTip(subtitle_text)
         text_column.addWidget(subtitle)
         layout.addLayout(text_column, 1)
 
@@ -92,38 +89,45 @@ class EntryCard(QFrame):
             15,
             palette().warning if entry.favorite else palette().text_faint,
             "Remove from favorites" if entry.favorite else "Add to favorites",
+            parent=self,
         )
         self._star.setFixedSize(28, 28)
         self._star.clicked.connect(lambda: self.star_toggled.emit(self.entry_id))
-        self._star.setVisible(entry.favorite)
         layout.addWidget(self._star)
+        self._star.setVisible(entry.favorite)
 
         self._quick = QWidget(self)
+        self._quick.setFixedWidth(58)
         quick_layout = QHBoxLayout(self._quick)
         quick_layout.setContentsMargins(0, 0, 0, 0)
         quick_layout.setSpacing(2)
-        copy_user = IconButton("user", 15, palette().text_muted, "Copy username")
+        copy_user = IconButton("user", 15, palette().text_muted, "Copy username", parent=self._quick)
         copy_user.setFixedSize(28, 28)
         copy_user.clicked.connect(lambda: self.copy_username.emit(self.entry_id))
-        copy_pass = IconButton("copy", 15, palette().text_muted, "Copy password")
+        copy_pass = IconButton("copy", 15, palette().text_muted, "Copy password", parent=self._quick)
         copy_pass.setFixedSize(28, 28)
         copy_pass.clicked.connect(lambda: self.copy_password.emit(self.entry_id))
         quick_layout.addWidget(copy_user)
         quick_layout.addWidget(copy_pass)
-        self._quick.setVisible(False)
+        self._quick.setVisible(True)
+        copy_user.setVisible(False)
+        copy_pass.setVisible(False)
+        self._quick_buttons = (copy_user, copy_pass)
         layout.addWidget(self._quick)
 
     # --------------------------------------------------------------- events
     def enterEvent(self, event) -> None:  # noqa: N802 - Qt naming
         self._hover = True
-        self._quick.setVisible(True)
+        for button in self._quick_buttons:
+            button.setVisible(True)
         self._star.setVisible(True)
         self.update()
         super().enterEvent(event)
 
     def leaveEvent(self, event) -> None:  # noqa: N802 - Qt naming
         self._hover = False
-        self._quick.setVisible(False)
+        for button in self._quick_buttons:
+            button.setVisible(False)
         self._star.setVisible(self._favorite)
         self.update()
         super().leaveEvent(event)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QByteArray, Qt, QSize
+from PySide6.QtCore import QByteArray, QRectF, QSize, Qt
 from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication
@@ -31,12 +31,12 @@ def pixmap(name: str, color: str, size: int = 20, dpr: float = 2.0) -> QPixmap:
         return _pixmap_cache[key]
     renderer = QSvgRenderer(QByteArray(colored_svg(name, color).encode("utf-8")))
     canvas = QPixmap(round(size * dpr), round(size * dpr))
+    canvas.setDevicePixelRatio(dpr)
     canvas.fill(Qt.transparent)
     painter = QPainter(canvas)
     painter.setRenderHint(QPainter.Antialiasing)
-    renderer.render(painter)
+    renderer.render(painter, QRectF(0, 0, size, size))
     painter.end()
-    canvas.setDevicePixelRatio(dpr)
     _pixmap_cache[key] = canvas
     return canvas
 
@@ -53,12 +53,18 @@ def icon(name: str, color: str | None = None, size: int = 20) -> QIcon:
 def _render_svg(path, size: int, dpr: float = 2.0) -> QPixmap:
     renderer = QSvgRenderer(str(path))
     canvas = QPixmap(round(size * dpr), round(size * dpr))
+    canvas.setDevicePixelRatio(dpr)
     canvas.fill(Qt.transparent)
     painter = QPainter(canvas)
     painter.setRenderHint(QPainter.Antialiasing)
-    renderer.render(painter)
+    # Preserve the artwork's aspect ratio inside the square canvas.
+    default = renderer.defaultSize()
+    ratio = min(size / max(default.width(), 1), size / max(default.height(), 1))
+    width = default.width() * ratio
+    height = default.height() * ratio
+    target = QRectF((size - width) / 2, (size - height) / 2, width, height)
+    renderer.render(painter, target)
     painter.end()
-    canvas.setDevicePixelRatio(dpr)
     return canvas
 
 

@@ -25,6 +25,7 @@ from PySide6.QtGui import (  # noqa: E402
     QFont,
     QGuiApplication,
     QImage,
+    QLinearGradient,
     QPainter,
     QPainterPath,
     QPixmap,
@@ -32,10 +33,12 @@ from PySide6.QtGui import (  # noqa: E402
 from PySide6.QtSvg import QSvgRenderer  # noqa: E402
 
 LOGO_DIR = ROOT / "assets" / "logo"
-ACCENT = QColor("#6C63FF")
-TEXT = QColor("#F3F4F6")
-MUTED = QColor("#9CA3AF")
-BG = QColor("#0F1117")
+ACCENT = QColor("#7C5CFF")
+ACCENT_2 = QColor("#22D3EE")
+TEXT = QColor("#F1F5F9")
+MUTED = QColor("#94A3B8")
+BG = QColor("#0A0D14")
+BORDER = QColor("#232B3D")
 
 
 def render_svg(svg_path: Path, size: int) -> QImage:
@@ -75,7 +78,7 @@ def save_logo_preview() -> None:
     card = QPainterPath()
     card.addRoundedRect(QRectF(0, 0, width, height), 32, 32)
     painter.fillPath(card, BG)
-    painter.setPen(QColor("#2A2F3E"))
+    painter.setPen(BORDER)
     painter.drawPath(card)
 
     renderer = QSvgRenderer(str(LOGO_DIR / "cipherbox.svg"))
@@ -92,8 +95,13 @@ def save_logo_preview() -> None:
     painter.setPen(TEXT)
     painter.drawText(340, 212, "Cipher")
     metrics = painter.fontMetrics()
-    painter.setPen(ACCENT)
-    painter.drawText(340 + metrics.horizontalAdvance("Cipher"), 212, "Box")
+    box = QPainterPath()
+    box_x = 340.0 + metrics.horizontalAdvance("Cipher")
+    box.addText(box_x, 212.0, font, "Box")
+    gradient = QLinearGradient(box_x, 150.0, 760.0, 240.0)
+    gradient.setColorAt(0.0, ACCENT)
+    gradient.setColorAt(1.0, ACCENT_2)
+    painter.fillPath(box, gradient)
 
     caption = QFont(font)
     caption.setPixelSize(26)

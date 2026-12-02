@@ -1,4 +1,4 @@
-"""Frameless title bar with the CipherBox wordmark and window controls."""
+"""Frameless 40 px title bar with the CipherBox wordmark and window controls."""
 
 from __future__ import annotations
 
@@ -17,52 +17,44 @@ class TitleBar(QFrame):
         super().__init__(parent)
         self._window = window
         self.setObjectName("TitleBar")
-        self.setFixedHeight(46)
+        self.setFixedHeight(40)
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(14, 0, 8, 0)
         layout.setSpacing(9)
 
         self._logo = QLabel()
-        self._logo.setPixmap(icons.logo_pixmap(22))
+        self._logo.setPixmap(icons.logo_pixmap(18))
         layout.addWidget(self._logo)
-
-        self._wordmark = QLabel()
-        self._wordmark.setTextFormat(Qt.RichText)
-        layout.addWidget(self._wordmark)
 
         self._context = QLabel(title)
         self._context.setObjectName("Caption")
-        self._context.hide()
         layout.addWidget(self._context)
 
         layout.addStretch(1)
 
-        self._minimize = IconButton("win-minimize", 16, palette().text_muted, "Minimize")
-        self._maximize = IconButton("win-maximize", 15, palette().text_muted, "Maximize")
+        self._minimize = IconButton("win-minimize", 15, palette().text_muted, "Minimize")
+        self._maximize = IconButton("win-maximize", 14, palette().text_muted, "Maximize")
         self._close = IconButton(
-            "win-close", 16, palette().text_muted, "Close", object_name="CloseButton"
+            "win-close", 15, palette().text_muted, "Close", object_name="CloseButton"
         )
         for button in (self._minimize, self._maximize, self._close):
-            button.setFixedSize(34, 30)
+            button.setFixedSize(32, 26)
             layout.addWidget(button)
 
         self._minimize.clicked.connect(self._window.showMinimized)
         self._maximize.clicked.connect(self.toggle_maximize)
         self._close.clicked.connect(self._window.close)
 
-        self.update_theme()
-
     def update_theme(self) -> None:
-        active = palette()
-        self._wordmark.setText(
-            f"<span style='color:{active.text}; font-weight:700; font-size:13px;'>Cipher</span>"
-            f"<span style='color:{active.accent}; font-weight:700; font-size:13px;'>Box</span>"
-        )
+        self.update()
 
     def refresh_icon(self) -> None:
-        self._logo.setPixmap(icons.logo_pixmap(22))
+        self._logo.setPixmap(icons.logo_pixmap(18))
         self.update_theme()
+
+    def refresh_theme(self) -> None:
+        self.update()
 
     def toggle_maximize(self) -> None:
         if self._window.isMaximized():

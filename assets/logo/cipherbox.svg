@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
   <defs>
     <linearGradient id="topFace" x1="128" y1="36" x2="128" y2="130" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#A29CFF"/>
-      <stop offset="1" stop-color="#7C74FF"/>
+      <stop stop-color="#A99BFF"/>
+      <stop offset="1" stop-color="#7C5CFF"/>
     </linearGradient>
     <linearGradient id="leftFace" x1="46" y1="82" x2="128" y2="222" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#6C63FF"/>
-      <stop offset="1" stop-color="#4B44C9"/>
+      <stop stop-color="#7C5CFF"/>
+      <stop offset="1" stop-color="#4B3AC4"/>
     </linearGradient>
     <linearGradient id="rightFace" x1="128" y1="130" x2="210" y2="222" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#5B53E8"/>
-      <stop offset="1" stop-color="#38329E"/>
+      <stop stop-color="#5B6CF0"/>
+      <stop offset="1" stop-color="#22D3EE"/>
     </linearGradient>
     <mask id="keyhole">
       <rect width="256" height="256" fill="#ffffff"/>

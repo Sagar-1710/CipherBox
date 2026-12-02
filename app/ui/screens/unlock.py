@@ -2,7 +2,15 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QTimer, Qt, Signal
+from PySide6.QtCore import (
+    QEasingCurve,
+    QPoint,
+    QPropertyAnimation,
+    QSequentialAnimationGroup,
+    QTimer,
+    Qt,
+    Signal,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -21,10 +29,11 @@ from app.core.vault import (
     VaultService,
 )
 from app.ui.components import icons
+from app.ui.components.aurora import apply_shadow
 from app.ui.components.buttons import AppButton
 from app.ui.components.cards import Card
 from app.ui.components.inputs import LabeledField, OtpInput, PasswordField
-from app.ui.screens.create_vault import _centered_column
+from app.ui.components.wordmark import Wordmark
 
 MAX_FREE_ATTEMPTS = 5
 MAX_COOLDOWN_SECONDS = 300
@@ -60,13 +69,31 @@ class UnlockScreen(QWidget):
         self._cooldown_remaining = 0
         self._busy = False
 
-        _, column = _centered_column(self, 480)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(40, 32, 40, 32)
+        outer.setSpacing(0)
+        outer.addStretch(1)
+
+        row = QHBoxLayout()
+        row.addStretch(1)
+        column_widget = QWidget()
+        column_widget.setFixedWidth(440)
+        column = QVBoxLayout(column_widget)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(14)
         column.setAlignment(Qt.AlignHCenter)
+        row.addWidget(column_widget)
+        row.addStretch(1)
+        outer.addLayout(row)
+        outer.addStretch(1)
 
         self.logo = QLabel()
-        self.logo.setPixmap(icons.logo_pixmap(58))
+        self.logo.setPixmap(icons.logo_pixmap(64))
         self.logo.setAlignment(Qt.AlignCenter)
         column.addWidget(self.logo)
+
+        wordmark = Wordmark(26)
+        column.addWidget(wordmark, alignment=Qt.AlignHCenter)
 
         self.title = QLabel("Unlock your vault")
         self.title.setObjectName("Title")
@@ -86,20 +113,21 @@ class UnlockScreen(QWidget):
         self.message.hide()
         column.addWidget(self.message)
 
-        card = Card(margins=(24, 22, 24, 22), spacing=14)
+        self.card = Card(margins=(24, 22, 24, 22), spacing=14)
+        apply_shadow(self.card, blur=40, dy=14, alpha=100)
         self.stack = _PageStack()
         self.stack.addWidget(self._build_password_step())
         self.stack.addWidget(self._build_otp_step())
         self.stack.addWidget(self._build_recovery_step())
-        card.add(self.stack)
+        self.card.add(self.stack)
 
         self.cooldown_label = QLabel("")
         self.cooldown_label.setObjectName("DangerText")
         self.cooldown_label.setWordWrap(True)
         self.cooldown_label.setAlignment(Qt.AlignCenter)
         self.cooldown_label.hide()
-        card.add(self.cooldown_label)
-        column.addWidget(card)
+        self.card.add(self.cooldown_label)
+        column.addWidget(self.card)
 
         footer = QLabel("Protected with AES-256-GCM and Argon2id. Everything stays on this PC.")
         footer.setObjectName("Faint")
@@ -117,7 +145,6 @@ class UnlockScreen(QWidget):
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
-        layout.addStretch(1)
 
         self.password = PasswordField("Master password")
         self.password_field = LabeledField("Master password", self.password)
@@ -134,7 +161,6 @@ class UnlockScreen(QWidget):
         self.continue_button.setMinimumHeight(44)
         self.continue_button.clicked.connect(self._submit_password)
         layout.addWidget(self.continue_button)
-        layout.addStretch(1)
         return page
 
     def _build_otp_step(self) -> QWidget:
@@ -142,7 +168,6 @@ class UnlockScreen(QWidget):
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
-        layout.addStretch(1)
 
         caption = QLabel("TWO-FACTOR AUTHENTICATION")
         caption.setObjectName("FieldLabel")
@@ -180,7 +205,6 @@ class UnlockScreen(QWidget):
         links.addStretch(1)
         links.addWidget(back)
         layout.addLayout(links)
-        layout.addStretch(1)
         return page
 
     def _build_recovery_step(self) -> QWidget:
@@ -188,7 +212,6 @@ class UnlockScreen(QWidget):
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
-        layout.addStretch(1)
 
         caption = QLabel("RECOVERY CODE")
         caption.setObjectName("FieldLabel")
@@ -205,6 +228,7 @@ class UnlockScreen(QWidget):
         self.recovery_input = QLineEdit()
         self.recovery_input.setPlaceholderText("XXXX-XXXX")
         self.recovery_input.setMaxLength(9)
+        self.recovery_input.setMinimumHeight(44)
         self.recovery_field = LabeledField("Recovery code", self.recovery_input)
         self.recovery_field.label.hide()
         layout.addWidget(self.recovery_field)
@@ -224,7 +248,6 @@ class UnlockScreen(QWidget):
         switch = AppButton("Use my authenticator code instead", "link")
         switch.clicked.connect(self._show_otp)
         layout.addWidget(switch, alignment=Qt.AlignLeft)
-        layout.addStretch(1)
         return page
 
     # ------------------------------------------------------------- state
@@ -278,12 +301,27 @@ class UnlockScreen(QWidget):
         self._failed_attempts += 1
         label.setText(message)
         label.show()
+        self._shake()
         if self._failed_attempts >= MAX_FREE_ATTEMPTS:
             delay = min(
                 MAX_COOLDOWN_SECONDS,
                 5 * (2 ** (self._failed_attempts - MAX_FREE_ATTEMPTS)),
             )
             self._start_cooldown(delay)
+
+    def _shake(self) -> None:
+        start = self.card.pos()
+        group = QSequentialAnimationGroup(self)
+        offsets = (10, -9, 7, -5, 3, 0)
+        duration = 38
+        for offset in offsets:
+            animation = QPropertyAnimation(self.card, b"pos", self)
+            animation.setDuration(duration)
+            animation.setStartValue(start)
+            animation.setEndValue(QPoint(start.x() + offset, start.y()))
+            group.addAnimation(animation)
+        group.start()
+        self._shake_animation = group
 
     def _start_cooldown(self, seconds: int) -> None:
         self._cooldown_remaining = seconds

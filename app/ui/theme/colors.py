@@ -1,27 +1,39 @@
-"""Design tokens for the dark (default) and light themes."""
+"""Active palette derived from the "Midnight Aurora" design tokens."""
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass, fields
+
+from app.ui.theme.tokens import COLOR_SETS, ColorSet
 
 
 @dataclass(frozen=True)
 class Palette:
+    """A flattened view of :class:`ColorSet` used by widgets and the QSS."""
+
     name: str
     bg: str
+    bg_from: str
+    bg_to: str
     surface: str
+    card: str
+    card_hover: str
     elevated: str
-    hover: str
     border: str
+    border_strong: str
     accent: str
     accent_hover: str
+    accent_2: str
     accent_soft: str
+    glow: str
     success: str
     success_soft: str
     warning: str
     warning_soft: str
     danger: str
     danger_soft: str
+    info: str
+    info_soft: str
     text: str
     text_muted: str
     text_faint: str
@@ -29,57 +41,26 @@ class Palette:
     def tokens(self) -> dict[str, str]:
         """Map token names used in styles.qss to colour values."""
         tokens = {
-            f"%{key.upper()}%": value
-            for key, value in asdict(self).items()
-            if key != "name"
+            f"%{field.name.upper()}%": getattr(self, field.name)
+            for field in fields(self)
+            if field.name != "name"
         }
         # Short aliases used throughout the stylesheet.
         tokens["%MUTED%"] = self.text_muted
         tokens["%FAINT%"] = self.text_faint
+        tokens["%HOVER%"] = self.card_hover
+        tokens["%CARD_HOVER%"] = self.card_hover
+        tokens["%BORDER_STRONG%"] = self.border_strong
+        tokens["%ACCENT_2%"] = self.accent_2
         return tokens
 
 
-DARK = Palette(
-    name="dark",
-    bg="#0F1117",
-    surface="#171A23",
-    elevated="#1F2330",
-    hover="#242938",
-    border="#2A2F3E",
-    accent="#6C63FF",
-    accent_hover="#8179FF",
-    accent_soft="#282550",
-    success="#34D399",
-    success_soft="#102E26",
-    warning="#FBBF24",
-    warning_soft="#2E2612",
-    danger="#F87171",
-    danger_soft="#2E171A",
-    text="#F3F4F6",
-    text_muted="#9CA3AF",
-    text_faint="#6B7280",
-)
+def _palette_from(color_set: ColorSet) -> Palette:
+    return Palette(**{field.name: getattr(color_set, field.name) for field in fields(Palette)})
 
-LIGHT = Palette(
-    name="light",
-    bg="#F5F6FA",
-    surface="#FFFFFF",
-    elevated="#F1F3F9",
-    hover="#E8ECF5",
-    border="#E1E5EF",
-    accent="#6C63FF",
-    accent_hover="#584FE8",
-    accent_soft="#EEECFF",
-    success="#059669",
-    success_soft="#E6F8F1",
-    warning="#B45309",
-    warning_soft="#FEF3C7",
-    danger="#DC2626",
-    danger_soft="#FEF2F2",
-    text="#101322",
-    text_muted="#5B6274",
-    text_faint="#8A91A3",
-)
+
+DARK = _palette_from(COLOR_SETS["dark"])
+LIGHT = _palette_from(COLOR_SETS["light"])
 
 PALETTES: dict[str, Palette] = {"dark": DARK, "light": LIGHT}
 _current: Palette = DARK

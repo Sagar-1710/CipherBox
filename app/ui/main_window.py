@@ -1,4 +1,4 @@
-"""Application window: screen routing, auto-lock, clipboard and settings."""
+"""Application window: aurora background, screen routing, auto-lock and clipboard."""
 
 from __future__ import annotations
 
@@ -7,18 +7,23 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QPoint, QPropertyAnimation, Qt, QTimer
-from PySide6.QtGui import QCloseEvent, QColor, QGuiApplication, QKeySequence, QShortcut
+from PySide6.QtCore import (
+    QEvent,
+    QParallelAnimationGroup,
+    QPoint,
+    QPropertyAnimation,
+    Qt,
+    QTimer,
+)
+from PySide6.QtGui import QCloseEvent, QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
     QFileDialog,
     QGraphicsOpacityEffect,
-    QHBoxLayout,
     QMainWindow,
     QStackedWidget,
     QVBoxLayout,
-    QWidget,
 )
 
 from app.core.vault import VaultService
@@ -26,6 +31,7 @@ from app.db.models import VaultSettings
 from app.services.autolock import AutoLock
 from app.services.clipboard import ClipboardService
 from app.ui.components import icons
+from app.ui.components.aurora import AuroraPanel
 from app.ui.components.dialogs import confirm
 from app.ui.components.title_bar import TitleBar
 from app.ui.components.toast import Toast
@@ -36,6 +42,7 @@ from app.ui.screens.splash import SplashScreen
 from app.ui.screens.unlock import UnlockScreen
 from app.ui.settings_store import load_settings
 from app.ui.theme import apply_theme
+from app.ui.theme.tokens import WINDOW
 
 WM_NCHITTEST = 0x0084
 RESIZE_BORDER = 6
@@ -55,16 +62,16 @@ class MainWindow(QMainWindow):
         self.vault = vault
         self.settings = settings
         self._settings_dialog: SettingsDialog | None = None
-        self._fade_animation: QPropertyAnimation | None = None
+        self._fade_animation: QParallelAnimationGroup | None = None
         self._rounded_applied = False
 
         self.setWindowTitle("CipherBox")
         self.setWindowIcon(icons.app_icon())
         self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint)
-        self.setMinimumSize(1020, 680)
-        self.resize(1240, 820)
+        self.setMinimumSize(WINDOW["min_width"], WINDOW["min_height"])
+        self.resize(WINDOW["default_width"], WINDOW["default_height"])
 
-        central = QWidget()
+        central = AuroraPanel()
         central.setObjectName("ContentRoot")
         layout = QVBoxLayout(central)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -103,6 +110,7 @@ class MainWindow(QMainWindow):
             lambda: self.lock_vault("Vault locked. Your encryption key was cleared.")
         )
         self.vault_screen.settings_requested.connect(self._open_settings)
+        self.vault_screen.import_requested.connect(self._import_backup)
         self.autolock.lock_requested.connect(
             lambda: self.lock_vault("Locked automatically after inactivity.")
         )
@@ -116,25 +124,37 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(120, self.splash.start)
 
     # ---------------------------------------------------------- navigation
-    def _show_page(self, page: QWidget) -> None:
+    def _show_page(self, page) -> None:
         if self.stack.currentWidget() is page:
             return
         self.stack.setCurrentWidget(page)
         effect = QGraphicsOpacityEffect(page)
         effect.setOpacity(0.0)
         page.setGraphicsEffect(effect)
-        animation = QPropertyAnimation(effect, b"opacity", self)
-        animation.setDuration(180)
-        animation.setStartValue(0.0)
-        animation.setEndValue(1.0)
+        fade = QPropertyAnimation(effect, b"opacity", self)
+        fade.setDuration(200)
+        fade.setStartValue(0.0)
+        fade.setEndValue(1.0)
+
+        target = page.pos()
+        page.move(target.x(), target.y() + 12)
+        slide = QPropertyAnimation(page, b"pos", self)
+        slide.setDuration(200)
+        slide.setStartValue(page.pos())
+        slide.setEndValue(target)
+
+        group = QParallelAnimationGroup(self)
+        group.addAnimation(fade)
+        group.addAnimation(slide)
 
         def finish() -> None:
             page.setGraphicsEffect(None)
+            page.move(target)
             self._fade_animation = None
 
-        animation.finished.connect(finish)
-        animation.start()
-        self._fade_animation = animation
+        group.finished.connect(finish)
+        group.start()
+        self._fade_animation = group
 
     def _route_start(self) -> None:
         if self.vault.has_vault():
@@ -196,6 +216,14 @@ class MainWindow(QMainWindow):
         apply_theme(app, name)
         self.title_bar.refresh_icon()
         self.title_bar.sync_maximize()
+        for page in (
+            self.splash,
+            self.create_screen,
+            self.totp_screen,
+            self.unlock_screen,
+            self.vault_screen,
+        ):
+            page.update()
         self.vault_screen.refresh_theme()
 
     def _apply_settings(self) -> None:
@@ -258,8 +286,8 @@ class MainWindow(QMainWindow):
         )
 
     # ------------------------------------------------------------- helpers
-    def notify(self, text: str, kind: str = "success") -> None:
-        self.toast.show_message(text, kind)
+    def notify(self, text: str, kind: str = "success", progress_ms: int | None = None) -> None:
+        self.toast.show_message(text, kind, progress_ms=progress_ms)
 
     def _install_shortcuts(self) -> None:
         QShortcut(QKeySequence("Ctrl+N"), self, activated=self._shortcut_new)

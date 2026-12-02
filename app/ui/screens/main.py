@@ -15,7 +15,7 @@ from PySide6.QtCore import (
     Qt,
     Signal,
 )
-from PySide6.QtGui import QDesktopServices, QFont, QGuiApplication
+from PySide6.QtGui import QDesktopServices, QFont
 from PySide6.QtWidgets import (
     QButtonGroup,
     QDialog,
@@ -36,10 +36,10 @@ from app.core.vault import VaultService
 from app.db.models import Entry
 from app.services.clipboard import ClipboardService
 from app.ui.components import icons
-from app.ui.components.aurora import apply_shadow, draw_gradient_border
+from app.ui.components.aurora import apply_shadow
 from app.ui.components.avatar import AvatarTile, gradient_for
 from app.ui.components.buttons import AppButton, IconButton
-from app.ui.components.cards import Card, Chip, Divider
+from app.ui.components.cards import Card, Chip
 from app.ui.components.chips import CountPill, FilterChip
 from app.ui.components.dialogs import confirm
 from app.ui.components.drawer import Drawer
@@ -50,7 +50,7 @@ from app.ui.components.sidebar_item import SidebarItem
 from app.ui.components.totp_ring import TotpRing
 from app.ui.components.wordmark import Wordmark
 from app.ui.theme.colors import palette
-from app.ui.theme.tokens import MOTION, RADIUS, WINDOW
+from app.ui.theme.tokens import MOTION, WINDOW
 
 FILTERS = (
     ("All", "all"),
@@ -113,6 +113,7 @@ class VaultScreen(QWidget):
         self._filter = "all"
         self._password_visible = False
         self._collapsed = False
+        self._auto_collapsed = False
         self._first_load = True
         self._nav_items: list[SidebarItem] = []
         self._category_items: dict[str, SidebarItem] = {}
@@ -252,32 +253,58 @@ class VaultScreen(QWidget):
         return item
 
     def _toggle_sidebar(self) -> None:
-        self._collapsed = not self._collapsed
-        target = WINDOW["sidebar_rail"] if self._collapsed else WINDOW["sidebar"]
-        start_min = self._sidebar.minimumWidth()
-        start_max = self._sidebar.maximumWidth()
+        self._auto_collapsed = False
+        self._set_sidebar_collapsed(not self._collapsed, animate=True)
 
-        group = QParallelAnimationGroup(self)
-        for prop in (b"minimumWidth", b"maximumWidth"):
-            animation = QPropertyAnimation(self._sidebar, prop, self)
-            animation.setDuration(MOTION["slow"])
-            animation.setStartValue(start_min if prop == b"minimumWidth" else start_max)
-            animation.setEndValue(target)
-            animation.setEasingCurve(QEasingCurve.OutCubic)
-            group.addAnimation(animation)
-        if self._collapsed:
-            self._apply_compact(True)
+    def _set_sidebar_collapsed(self, collapsed: bool, animate: bool = True) -> None:
+        if collapsed == self._collapsed:
+            return
+        self._collapsed = collapsed
+        target = WINDOW["sidebar_rail"] if collapsed else WINDOW["sidebar"]
+
+        if animate:
+            start_min = self._sidebar.minimumWidth()
+            start_max = self._sidebar.maximumWidth()
+            group = QParallelAnimationGroup(self)
+            for prop in (b"minimumWidth", b"maximumWidth"):
+                animation = QPropertyAnimation(self._sidebar, prop, self)
+                animation.setDuration(MOTION["slow"])
+                animation.setStartValue(
+                    start_min if prop == b"minimumWidth" else start_max
+                )
+                animation.setEndValue(target)
+                animation.setEasingCurve(QEasingCurve.OutCubic)
+                group.addAnimation(animation)
+            if collapsed:
+                self._apply_compact(True)
+            else:
+                group.finished.connect(lambda: self._apply_compact(False))
+            group.start()
+            self._sidebar_animation = group
         else:
-            group.finished.connect(lambda: self._apply_compact(False))
-        group.start()
-        self._sidebar_animation = group
+            self._sidebar.setMinimumWidth(target)
+            self._sidebar.setMaximumWidth(target)
+            self._apply_compact(collapsed)
 
         self._collapse_button.set_icon_name(
-            "chevron-right" if self._collapsed else "chevron-left"
+            "chevron-right" if collapsed else "chevron-left"
         )
         self._collapse_button.setToolTip(
-            "Expand sidebar" if self._collapsed else "Collapse sidebar"
+            "Expand sidebar" if collapsed else "Collapse sidebar"
         )
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        super().resizeEvent(event)
+        if not hasattr(self, "_sidebar"):
+            return
+        # Below 1080 px the 260 px sidebar leaves the detail panel too narrow,
+        # so it becomes an icon rail automatically; widening restores it.
+        if self.width() < 1080 and not self._collapsed:
+            self._auto_collapsed = True
+            self._set_sidebar_collapsed(True, animate=False)
+        elif self.width() >= 1080 and self._collapsed and self._auto_collapsed:
+            self._auto_collapsed = False
+            self._set_sidebar_collapsed(False, animate=False)
 
     def _apply_compact(self, compact: bool) -> None:
         self._wordmark.setVisible(not compact)
@@ -320,8 +347,8 @@ class VaultScreen(QWidget):
         header.addWidget(self._count_label, alignment=Qt.AlignVCenter)
         header.addStretch(1)
         new_button = AppButton("New", "primary", "plus", 16)
-        new_button.setFixedHeight(38)
-        new_button.setMinimumWidth(92)
+        new_button.setFixedHeight(44)
+        new_button.setMinimumWidth(96)
         new_button.clicked.connect(lambda: self.new_entry())
         header.addWidget(new_button)
         layout.addLayout(header)
@@ -367,7 +394,7 @@ class VaultScreen(QWidget):
             "Import from a file",
             illustration_size=200,
         )
-        self._list_empty.action_clicked.connect(lambda: self.new_entry())
+        self._list_empty.action_clicked.connect(self._empty_action)
         self._list_empty.secondary_clicked.connect(self.import_requested.emit)
         self._list_stack.addWidget(self._list_empty)
         layout.addWidget(self._list_stack, 1)
@@ -531,10 +558,12 @@ class VaultScreen(QWidget):
         title.setAlignment(Qt.AlignCenter)
         layout.addWidget(title)
 
-        subtitle = QLabel("Your decrypted fields appear here, only while the vault is unlocked.")
+        subtitle = QLabel("Decrypted fields appear here while the vault is unlocked.")
         subtitle.setObjectName("Muted")
         subtitle.setAlignment(Qt.AlignCenter)
         subtitle.setWordWrap(True)
+        subtitle.setMinimumHeight(50)
+        subtitle.setMaximumWidth(380)
         layout.addWidget(subtitle, alignment=Qt.AlignHCenter)
         layout.addSpacing(18)
 
@@ -669,6 +698,7 @@ class VaultScreen(QWidget):
         for category, item in list(self._category_items.items()):
             self._category_layout.removeWidget(item)
             self._nav_group.removeButton(item)
+            item.hide()
             item.setParent(None)
             item.deleteLater()
             del self._category_items[category]
@@ -679,6 +709,7 @@ class VaultScreen(QWidget):
             item = self._rows_layout.takeAt(0)
             widget = item.widget()
             if widget is not None:
+                widget.hide()
                 widget.setParent(None)
                 widget.deleteLater()
 
@@ -705,16 +736,29 @@ class VaultScreen(QWidget):
             self._password_visible = False
 
         self._clear_rows()
-        self._add_section_headers(entries)
-        for index, entry in enumerate(entries):
-            card = EntryCard(entry, selected=entry.id == self._selected_id)
+        current_header = None
+        card_index = 0
+        for entry in entries:
+            header = "Favorites" if entry.favorite else (entry.site or "#")[0].upper()
+            if header != current_header:
+                current_header = header
+                label = QLabel(header, self._rows_container)
+                label.setObjectName("SectionLabel")
+                label.setContentsMargins(6, 8, 0, 0)
+                self._rows_layout.addWidget(label)
+            card = EntryCard(
+                entry,
+                selected=entry.id == self._selected_id,
+                parent=self._rows_container,
+            )
             card.clicked.connect(self._select_entry)
             card.copy_username.connect(self._copy_entry_username)
             card.copy_password.connect(self._copy_entry_password)
             card.star_toggled.connect(self._star_entry)
             self._rows_layout.addWidget(card)
             if self._first_load:
-                self._fade_in(card, index)
+                self._fade_in(card, card_index)
+            card_index += 1
         self._rows_layout.addStretch(1)
         self._first_load = False
 
@@ -762,19 +806,20 @@ class VaultScreen(QWidget):
 
         self._render_detail()
 
-    def _add_section_headers(self, entries: list[Entry]) -> None:
-        current = None
-        for entry in entries:
-            if entry.favorite:
-                header = "Favorites"
-            else:
-                header = (entry.site or "#")[0].upper()
-            if header != current:
-                current = header
-                label = QLabel(header)
-                label.setObjectName("SectionLabel")
-                label.setContentsMargins(6, 8 if current != "Favorites" else 0, 0, 0)
-                self._rows_layout.addWidget(label)
+    def _empty_action(self) -> None:
+        """The empty-state button adapts to why the list is empty."""
+        if self._vault.count() == 0:
+            self.new_entry()
+            return
+        if self.search.text():
+            self.search.clear()
+            return
+        self._filter = "all"
+        self._chips["all"].setChecked(True)
+        self._mode = "all"
+        self._category = None
+        self._sync_nav_state()
+        self._refresh_list()
 
     def _fade_in(self, widget: QWidget, index: int) -> None:
         effect = QGraphicsOpacityEffect(widget)
@@ -790,7 +835,10 @@ class VaultScreen(QWidget):
             animation.start()
 
         def finish() -> None:
-            widget.setGraphicsEffect(None)
+            try:
+                widget.setGraphicsEffect(None)
+            except RuntimeError:
+                pass
 
         animation.finished.connect(finish)
         QTimer.singleShot(index * 30, start)
