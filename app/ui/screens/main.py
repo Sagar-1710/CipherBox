@@ -1,4 +1,4 @@
-"""Main vault screen: sidebar, entry list and the "Emerald Noir" detail view."""
+"""Main vault screen: sidebar, entry list and the document-style detail view."""
 
 from __future__ import annotations
 
@@ -19,13 +19,13 @@ from PySide6.QtGui import QDesktopServices, QFont
 from PySide6.QtWidgets import (
     QBoxLayout,
     QButtonGroup,
-    QDialog,
     QFrame,
-    QGraphicsOpacityEffect,
     QHBoxLayout,
     QLabel,
+    QPushButton,
     QScrollArea,
     QSizePolicy,
+    QSplitter,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -36,22 +36,22 @@ from app.core.vault import VaultService
 from app.db.models import Entry
 from app.services.clipboard import ClipboardService
 from app.ui.components import icons
-from app.ui.components.aurora import apply_shadow
-from app.ui.components.avatar import AvatarTile, color_for
+from app.ui.components.avatar import Avatar, color_for
 from app.ui.components.buttons import AppButton, IconButton
-from app.ui.components.cards import Card, Chip
-from app.ui.components.chips import CountPill, FilterChip, FilterPillLabel
 from app.ui.components.dialogs import confirm
 from app.ui.components.drawer import Drawer
 from app.ui.components.elided import ElidedLabel
 from app.ui.components.empty_state import EmptyState
-from app.ui.components.entry_row import EntryCard
-from app.ui.components.inputs import SearchField, StrengthMeter
+from app.ui.components.entry_row import EntryRow
+from app.ui.components.inputs import FieldRow, SearchField, StrengthLine
 from app.ui.components.sidebar_item import SidebarItem
 from app.ui.components.totp_ring import TotpRing
+from app.ui.components.typography import CapsLabel, MonoLabel
 from app.ui.components.wordmark import Wordmark
+from app.ui.theme import ui_font
 from app.ui.theme.colors import palette
-from app.ui.theme.tokens import MOTION, WINDOW
+from app.ui.theme.motion import duration
+from app.ui.theme.tokens import TYPE, WINDOW
 
 FILTERS = (
     ("All", "all"),
@@ -115,11 +115,9 @@ class VaultScreen(QWidget):
         self._password_visible = False
         self._collapsed = False
         self._auto_collapsed = False
-        self._first_load = True
         self._nav_items: list[SidebarItem] = []
         self._category_items: dict[str, SidebarItem] = {}
         self._drawer: Drawer | None = None
-        self._row_animations: list[QPropertyAnimation] = []
         self._copy_timers: dict[int, QTimer] = {}
 
         root = QHBoxLayout(self)
@@ -127,8 +125,16 @@ class VaultScreen(QWidget):
         root.setSpacing(0)
 
         root.addWidget(self._build_sidebar())
-        root.addWidget(self._build_list_panel())
-        root.addWidget(self._build_detail_panel(), 1)
+
+        self._splitter = QSplitter(Qt.Horizontal)
+        self._splitter.setHandleWidth(1)
+        self._splitter.setChildrenCollapsible(False)
+        self._splitter.addWidget(self._build_list_panel())
+        self._splitter.addWidget(self._build_detail_panel())
+        self._splitter.setStretchFactor(0, 0)
+        self._splitter.setStretchFactor(1, 1)
+        self._splitter.setSizes([WINDOW["list"], 640])
+        root.addWidget(self._splitter, 1)
 
         self._sidebar_animation: QParallelAnimationGroup | None = None
 
@@ -140,26 +146,27 @@ class VaultScreen(QWidget):
         self._sidebar.setMaximumWidth(WINDOW["sidebar"])
 
         layout = QVBoxLayout(self._sidebar)
-        layout.setContentsMargins(14, 18, 14, 16)
-        layout.setSpacing(6)
+        layout.setContentsMargins(12, 16, 12, 14)
+        layout.setSpacing(2)
 
         brand = QHBoxLayout()
-        brand.setSpacing(10)
+        brand.setContentsMargins(6, 0, 4, 0)
+        brand.setSpacing(9)
         self._brand_row = brand
         self._logo = QLabel()
-        self._logo.setPixmap(icons.logo_pixmap(28))
+        self._logo.setPixmap(icons.logo_pixmap(22))
         brand.addWidget(self._logo, alignment=Qt.AlignHCenter)
-        self._wordmark = Wordmark(18)
+        self._wordmark = Wordmark(19)
         brand.addWidget(self._wordmark)
         brand.addStretch(1)
         self._collapse_button = IconButton(
-            "chevron-left", 16, palette().text_muted, "Collapse sidebar"
+            "chevron-left", 14, palette().muted, "Collapse sidebar"
         )
-        self._collapse_button.setFixedSize(28, 28)
+        self._collapse_button.setFixedSize(26, 26)
         self._collapse_button.clicked.connect(self._toggle_sidebar)
         brand.addWidget(self._collapse_button, alignment=Qt.AlignHCenter)
         layout.addLayout(brand)
-        layout.addSpacing(18)
+        layout.addSpacing(20)
 
         self._nav_group = QButtonGroup(self)
         self._nav_group.setExclusive(True)
@@ -180,14 +187,13 @@ class VaultScreen(QWidget):
         ):
             layout.addWidget(item)
 
-        layout.addSpacing(16)
+        layout.addSpacing(22)
         caption_row = QHBoxLayout()
-        caption_row.setContentsMargins(10, 0, 6, 2)
-        self._categories_caption = QLabel("CATEGORIES")
-        self._categories_caption.setObjectName("SectionLabel")
+        caption_row.setContentsMargins(12, 0, 4, 4)
+        self._categories_caption = CapsLabel("Categories")
         caption_row.addWidget(self._categories_caption)
         caption_row.addStretch(1)
-        self._add_category_button = IconButton("plus", 13, palette().text_muted, "New category")
+        self._add_category_button = IconButton("plus", 13, palette().muted, "New category")
         self._add_category_button.setFixedSize(22, 22)
         self._add_category_button.clicked.connect(self._add_category)
         caption_row.addWidget(self._add_category_button)
@@ -200,50 +206,52 @@ class VaultScreen(QWidget):
         layout.addWidget(self._category_container)
         layout.addStretch(1)
 
-        self._user_card = QFrame()
-        self._user_card.setObjectName("Card")
-        user_layout = QHBoxLayout(self._user_card)
-        user_layout.setContentsMargins(10, 8, 10, 8)
-        user_layout.setSpacing(10)
-        user = getpass.getuser() or "Local user"
-        self._user_avatar = AvatarTile(user, 34)
-        user_layout.addWidget(self._user_avatar)
-        user_text = QVBoxLayout()
-        user_text.setSpacing(1)
-        self._user_name = QLabel(user[:18])
-        self._user_name.setStyleSheet("font-weight: 600; font-size: 12px;")
-        user_text.addWidget(self._user_name)
-        status_row = QHBoxLayout()
-        status_row.setSpacing(5)
-        dot = QLabel()
-        dot.setFixedSize(6, 6)
-        dot.setStyleSheet(f"background: {palette().success}; border-radius: 3px;")
-        status_row.addWidget(dot)
-        self._user_status = QLabel("Vault unlocked")
-        self._user_status.setObjectName("Caption")
-        self._user_status.setStyleSheet("font-size: 11px;")
-        status_row.addWidget(self._user_status)
-        status_row.addStretch(1)
-        user_text.addLayout(status_row)
-        user_layout.addLayout(user_text, 1)
-        layout.addWidget(self._user_card)
-        layout.addSpacing(8)
-
         self._settings_item = self._nav_item("Settings", "settings")
         self._settings_item.clicked.connect(self._open_settings_tab)
         layout.addWidget(self._settings_item)
 
-        self._lock_button = AppButton("Lock vault", "outline", "lock", 16)
-        self._lock_button.setMinimumHeight(40)
+        self._account_row = QFrame()
+        self._account_row.setObjectName("AccountRow")
+        account = QHBoxLayout(self._account_row)
+        account.setContentsMargins(8, 12, 6, 10)
+        account.setSpacing(9)
+        user = getpass.getuser() or "Local user"
+        self._user_avatar = Avatar(user, 28)
+        account.addWidget(self._user_avatar)
+        user_text = QVBoxLayout()
+        user_text.setSpacing(0)
+        self._user_name = QLabel(user[:16])
+        self._user_name.setFont(ui_font(12, QFont.Medium))
+        user_text.addWidget(self._user_name)
+        status_row = QHBoxLayout()
+        status_row.setSpacing(5)
+        self._status_mark = QLabel()
+        self._status_mark.setFixedSize(5, 5)
+        status_row.addWidget(self._status_mark)
+        self._user_status = QLabel("Vault unlocked")
+        self._user_status.setObjectName("Faint")
+        status_row.addWidget(self._user_status)
+        status_row.addStretch(1)
+        user_text.addLayout(status_row)
+        account.addLayout(user_text, 1)
+        layout.addWidget(self._account_row)
+        layout.addSpacing(8)
+
+        self._lock_button = AppButton("Lock vault", "secondary", None, 16)
+        self._lock_button.setMinimumHeight(34)
         self._lock_button.clicked.connect(self.lock_requested.emit)
         layout.addWidget(self._lock_button)
 
+        self._paint_status_mark()
         self._sync_nav_state()
         return self._sidebar
 
-    def _nav_item(
-        self, text: str, icon_name: str, checkable: bool = True
-    ) -> SidebarItem:
+    def _paint_status_mark(self) -> None:
+        self._status_mark.setStyleSheet(
+            f"background: {palette().success}; border: none; border-radius: 0px;"
+        )
+
+    def _nav_item(self, text: str, icon_name: str, checkable: bool = True) -> SidebarItem:
         item = SidebarItem(text, icon_name, checkable=checkable, compact=self._collapsed)
         if checkable:
             self._nav_group.addButton(item)
@@ -266,10 +274,8 @@ class VaultScreen(QWidget):
             group = QParallelAnimationGroup(self)
             for prop in (b"minimumWidth", b"maximumWidth"):
                 animation = QPropertyAnimation(self._sidebar, prop, self)
-                animation.setDuration(MOTION["slow"])
-                animation.setStartValue(
-                    start_min if prop == b"minimumWidth" else start_max
-                )
+                animation.setDuration(duration("panel"))
+                animation.setStartValue(start_min if prop == b"minimumWidth" else start_max)
                 animation.setEndValue(target)
                 animation.setEasingCurve(QEasingCurve.OutCubic)
                 group.addAnimation(animation)
@@ -284,9 +290,7 @@ class VaultScreen(QWidget):
             self._sidebar.setMaximumWidth(target)
             self._apply_compact(collapsed)
 
-        self._collapse_button.set_icon_name(
-            "chevron-right" if collapsed else "chevron-left"
-        )
+        self._collapse_button.set_icon_name("chevron-right" if collapsed else "chevron-left")
         self._collapse_button.setToolTip(
             "Expand sidebar" if collapsed else "Collapse sidebar"
         )
@@ -295,8 +299,6 @@ class VaultScreen(QWidget):
         super().resizeEvent(event)
         if not hasattr(self, "_sidebar"):
             return
-        # Below 1080 px the 260 px sidebar leaves the detail panel too narrow,
-        # so it becomes an icon rail automatically; widening restores it.
         if self.width() < 1080 and not self._collapsed:
             self._auto_collapsed = True
             self._set_sidebar_collapsed(True, animate=False)
@@ -305,37 +307,40 @@ class VaultScreen(QWidget):
             self._set_sidebar_collapsed(False, animate=False)
 
     def _apply_compact(self, compact: bool) -> None:
-        # The rail is 72 px wide with 14 px margins, so a horizontal brand row
-        # cannot fit the 28 px logo next to the 28 px collapse button: it is
-        # stacked below the logo instead of squeezing the logo out of shape.
         self._brand_row.setDirection(
             QBoxLayout.TopToBottom if compact else QBoxLayout.LeftToRight
         )
-        self._brand_row.setSpacing(6 if compact else 10)
+        self._brand_row.setSpacing(4 if compact else 9)
+        self._brand_row.setContentsMargins(
+            0 if compact else 6, 0, 0 if compact else 4, 0
+        )
         self._wordmark.setVisible(not compact)
         self._categories_caption.setVisible(not compact)
         self._add_category_button.setVisible(not compact)
+        self._user_avatar.setVisible(not compact)
         self._user_name.setVisible(not compact)
         self._user_status.setVisible(not compact)
-        self._user_card.layout().setContentsMargins(
-            5 if compact else 10, 8, 5 if compact else 10, 8
-        )
+        self._account_row.setVisible(not compact)
         for item in self._nav_items:
             item.set_compact(compact)
         for item in self._category_items.values():
             item.set_compact(compact)
         self._lock_button.setText("" if compact else "Lock vault")
         self._lock_button.setToolTip("Lock vault" if compact else "")
+        self._lock_button.setIcon(
+            icons.icon("lock", palette().text, 16) if compact else icons.icon("lock", palette().text, 16)
+        )
+        if not compact:
+            from PySide6.QtGui import QIcon
+
+            self._lock_button.setIcon(QIcon())
 
     def sync_nav_state(self) -> None:
-        """Restore the active highlight after a dialog-driven tab closes."""
         self._sync_nav_state()
 
     def _sync_nav_state(self) -> None:
         self._all_item.setChecked(self._mode == "all" and self._category is None)
-        self._favorites_item.setChecked(
-            self._mode == "favorites" and self._category is None
-        )
+        self._favorites_item.setChecked(self._mode == "favorites" and self._category is None)
         self._recent_item.setChecked(self._mode == "recent" and self._category is None)
         for category, item in self._category_items.items():
             item.setChecked(self._category == category)
@@ -344,45 +349,54 @@ class VaultScreen(QWidget):
     def _build_list_panel(self) -> QWidget:
         panel = QFrame()
         panel.setObjectName("ListPanel")
-        panel.setFixedWidth(WINDOW["list"])
+        panel.setMinimumWidth(280)
 
         layout = QVBoxLayout(panel)
-        layout.setContentsMargins(24, 22, 18, 14)
-        layout.setSpacing(14)
+        layout.setContentsMargins(24, 22, 20, 12)
+        layout.setSpacing(0)
 
         header = QHBoxLayout()
-        header.setSpacing(10)
+        header.setSpacing(8)
         self._list_title = QLabel("All items")
-        self._list_title.setObjectName("Title")
-        header.addWidget(self._list_title)
-        self._count_label = CountPill("0")
-        header.addWidget(self._count_label, alignment=Qt.AlignVCenter)
-        header.addStretch(1)
-        new_button = AppButton("New", "primary", "plus", 16)
-        new_button.setFixedHeight(44)
-        new_button.setMinimumWidth(96)
+        self._list_title.setObjectName("ListTitle")
+        self._list_title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        header.addWidget(self._list_title, 1)
+        self._count_label = QLabel("0")
+        self._count_label.setFont(ui_font(13))
+        self._count_label.setStyleSheet(f"color: {palette().muted};")
+        header.addWidget(self._count_label, alignment=Qt.AlignBottom)
+        new_button = AppButton("New", "primary", None, 16)
+        new_button.setFixedHeight(34)
+        new_button.setMinimumWidth(64)
         new_button.clicked.connect(lambda: self.new_entry())
-        header.addWidget(new_button)
+        header.addWidget(new_button, alignment=Qt.AlignTop)
         layout.addLayout(header)
+        layout.addSpacing(18)
 
         self.search = SearchField("Search vault")
         self.search.textChanged.connect(self._on_search)
         layout.addWidget(self.search)
+        layout.addSpacing(10)
 
-        chip_row = QHBoxLayout()
-        chip_row.setSpacing(6)
+        tab_row = QHBoxLayout()
+        tab_row.setSpacing(0)
         self._chip_group = QButtonGroup(self)
         self._chip_group.setExclusive(True)
-        self._chips: dict[str, FilterChip] = {}
+        self._tabs: dict[str, QPushButton] = {}
         for label, key in FILTERS:
-            chip = FilterChip(label)
-            chip.setChecked(key == "all")
-            chip.clicked.connect(lambda _=False, name=key: self._set_filter(name))
-            self._chip_group.addButton(chip)
-            chip_row.addWidget(chip)
-            self._chips[key] = chip
-        chip_row.addStretch(1)
-        layout.addLayout(chip_row)
+            tab = QPushButton(label)
+            tab.setProperty("kind", "tab")
+            tab.setCheckable(True)
+            tab.setChecked(key == "all")
+            tab.setCursor(Qt.PointingHandCursor)
+            tab.setFocusPolicy(Qt.TabFocus)
+            tab.clicked.connect(lambda _=False, name=key: self._set_filter(name))
+            self._chip_group.addButton(tab)
+            tab_row.addWidget(tab)
+            self._tabs[key] = tab
+        tab_row.addStretch(1)
+        layout.addLayout(tab_row)
+        layout.addSpacing(6)
 
         self._list_stack = QStackedWidget()
         scroll = QScrollArea()
@@ -391,27 +405,27 @@ class VaultScreen(QWidget):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self._rows_container = QWidget()
         self._rows_layout = QVBoxLayout(self._rows_container)
-        self._rows_layout.setContentsMargins(0, 2, 6, 2)
-        self._rows_layout.setSpacing(12)
+        self._rows_layout.setContentsMargins(0, 0, 0, 0)
+        self._rows_layout.setSpacing(0)
         self._rows_layout.setAlignment(Qt.AlignTop)
         scroll.setWidget(self._rows_container)
         self._list_stack.addWidget(scroll)
 
         self._list_empty = EmptyState(
             "empty-vault",
-            "Your vault is ready",
-            "Add your first login to get started.",
-            "Add login",
-            "plus",
-            "Import from a file",
-            illustration_size=200,
+            "Nothing here yet.",
+            "",
+            "Add an entry",
+            None,
+            "Import a backup",
+            illustration_size=120,
         )
         self._list_empty.action_clicked.connect(self._empty_action)
         self._list_empty.secondary_clicked.connect(self.import_requested.emit)
         self._list_stack.addWidget(self._list_empty)
         layout.addWidget(self._list_stack, 1)
 
-        footer = QLabel("Ctrl+N new   ·   Ctrl+F search   ·   Ctrl+L lock")
+        footer = QLabel("Ctrl+N new    Ctrl+F search    Ctrl+L lock")
         footer.setObjectName("Faint")
         footer.setWordWrap(True)
         layout.addWidget(footer)
@@ -419,8 +433,9 @@ class VaultScreen(QWidget):
 
     # -------------------------------------------------------- detail panel
     def _build_detail_panel(self) -> QWidget:
-        container = QWidget()
-        outer = QVBoxLayout(container)
+        self._detail_panel = QWidget()
+        self._detail_panel.setObjectName("DetailPanel")
+        outer = QVBoxLayout(self._detail_panel)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
 
@@ -431,221 +446,161 @@ class VaultScreen(QWidget):
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+
+        holder = QWidget()
+        holder_layout = QHBoxLayout(holder)
+        holder_layout.setContentsMargins(36, 28, 36, 28)
+        holder_layout.setSpacing(0)
+
         content = QWidget()
+        content.setMaximumWidth(WINDOW["detail_max"])
+        content.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         layout = QVBoxLayout(content)
-        layout.setContentsMargins(32, 26, 32, 26)
-        layout.setSpacing(16)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
         layout.setAlignment(Qt.AlignTop)
 
-        # Hero header
         header = QHBoxLayout()
         header.setSpacing(16)
-        self._avatar = AvatarTile("?", 64)
-        header.addWidget(self._avatar)
+        self._avatar = Avatar("?", 56)
+        header.addWidget(self._avatar, alignment=Qt.AlignTop)
 
         identity = QVBoxLayout()
-        identity.setSpacing(7)
+        identity.setSpacing(4)
         self._name = ElidedLabel("")
-        self._name.setObjectName("Title")
+        self._name.setObjectName("EntryTitle")
         self._name.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self._name.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         identity.addWidget(self._name)
-
-        chip_row = QHBoxLayout()
-        chip_row.setSpacing(8)
-        self._url_button = FilterPillLabel("")
-        # Ignored width lets a long address shrink and elide instead of
-        # pushing the whole detail column past the window edge.
-        self._url_button.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
-        self._url_button.clicked.connect(self._open_url)
-        self._url_button.hide()
-        chip_row.addWidget(self._url_button, 3)
-        self._category_chip = Chip("")
-        # Fixed keeps the chip hugging its label instead of growing into a bar.
-        self._category_chip.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
-        chip_row.addWidget(self._category_chip)
-        # The row must be able to grow so the title above it is not capped at
-        # the width of the two chips.
-        chip_row.addStretch(1)
-        identity.addLayout(chip_row)
+        self._category_text = QLabel("")
+        self._category_text.setFont(ui_font(12))
+        self._category_text.setStyleSheet(f"color: {palette().muted};")
+        identity.addWidget(self._category_text)
         header.addLayout(identity, 1)
 
-        self._favorite_button = IconButton("star", 18, palette().text_muted, "Favorite")
+        self._favorite_button = IconButton("star", 17, palette().muted, "Favorite")
         self._favorite_button.clicked.connect(self._toggle_favorite)
         header.addWidget(self._favorite_button, alignment=Qt.AlignTop)
 
-        edit_button = IconButton("edit", 18, palette().text_muted, "Edit entry")
+        edit_button = IconButton("edit", 17, palette().muted, "Edit entry")
         edit_button.clicked.connect(self.edit_entry)
         header.addWidget(edit_button, alignment=Qt.AlignTop)
 
-        delete_button = IconButton("trash", 18, palette().danger, "Delete entry")
+        delete_button = IconButton("trash", 17, palette().muted, "Delete entry")
         delete_button.clicked.connect(self.delete_entry)
         header.addWidget(delete_button, alignment=Qt.AlignTop)
         layout.addLayout(header)
+        layout.addSpacing(22)
 
         # Username
         self._username_value = self._value_label()
-        self._copy_username_button = self._action_button("copy", "Copy username", self._copy_username)
-        layout.addWidget(
-            self._field_card("USERNAME", self._username_value, [self._copy_username_button])
+        self._username_row = FieldRow("Username", self._username_value)
+        self._copy_username_action = self._username_row.add_action(
+            "Copy", self._copy_username, "Copy username"
         )
+        layout.addWidget(self._username_row)
 
         # Password
-        self._password_value = self._value_label(mono=True, size=18)
-        self._eye_button = self._action_button("eye", "Show password", self._toggle_password)
-        self._copy_password_button = self._action_button(
-            "copy", "Copy password", self._copy_password
+        self._password_value = self._value_label(mono=True, size=TYPE["mono"])
+        self._password_row = FieldRow("Password", self._password_value)
+        self._eye_action = self._password_row.add_action(
+            "Show", self._toggle_password, "Show password"
         )
-        self._meter = StrengthMeter()
-        self._meter.setFixedHeight(34)
-        password_row = QHBoxLayout()
-        password_row.setSpacing(8)
-        password_row.addWidget(self._password_value, 1)
-        password_row.addWidget(self._eye_button)
-        password_row.addWidget(self._copy_password_button)
-        password_widget = QWidget()
-        password_widget.setLayout(password_row)
-        password_row.setContentsMargins(0, 0, 0, 0)
-        password_card = self._field_card("PASSWORD", password_widget, [])
-        password_card.body.addWidget(self._meter)
-        layout.addWidget(password_card)
+        self._copy_password_action = self._password_row.add_action(
+            "Copy", self._copy_password, "Copy password"
+        )
+        self._strength = StrengthLine()
+        self._password_row.layout().addWidget(self._strength)
+        layout.addWidget(self._password_row)
 
         # Website
         self._website_value = self._value_label()
-        self._open_button = self._action_button("globe", "Open website", self._open_url)
-        layout.addWidget(
-            self._field_card("WEBSITE", self._website_value, [self._open_button])
+        self._website_row = FieldRow("Website", self._website_value)
+        self._open_action = self._website_row.add_action(
+            "Open", self._open_url, "Open website"
         )
+        layout.addWidget(self._website_row)
 
         # Notes
-        self._notes_value = self._value_label(muted=True, wrap=True)
-        layout.addWidget(self._field_card("NOTES", self._notes_value, []))
+        self._notes_value = self._value_label(wrap=True)
+        self._notes_row = FieldRow("Notes", self._notes_value)
+        layout.addWidget(self._notes_row)
 
-        # TOTP
-        self._totp_card = Card(margins=(18, 12, 14, 14), spacing=4)
-        totp_caption = QLabel("ONE-TIME PASSWORD")
-        totp_caption.setObjectName("FieldLabel")
-        self._totp_card.body.addWidget(totp_caption)
-        totp_row = QHBoxLayout()
-        totp_row.setSpacing(12)
-        self._totp_code = QLabel("------")
-        mono = QFont(["Cascadia Mono", "Consolas", "Courier New"])
-        mono.setPixelSize(24)
-        mono.setWeight(QFont.DemiBold)
-        self._totp_code.setFont(mono)
-        totp_row.addWidget(self._totp_code)
-        totp_row.addStretch(1)
-        self._totp_ring = TotpRing(44)
-        totp_row.addWidget(self._totp_ring)
+        # One-time password
+        self._totp_row = FieldRow("One-time password")
+        totp_line = QHBoxLayout()
+        totp_line.setContentsMargins(0, 0, 0, 0)
+        totp_line.setSpacing(12)
+        self._totp_code = MonoLabel("------", 24)
+        totp_line.addWidget(self._totp_code)
+        totp_line.addStretch(1)
+        self._totp_ring = TotpRing(30)
         self._totp_ring.code_changed.connect(self._on_totp_code)
-        self._copy_totp_button = self._action_button(
-            "copy", "Copy one-time code", self._copy_totp
+        totp_line.addWidget(self._totp_ring)
+        totp_line.addStretch(1)
+        totp_holder = QWidget()
+        totp_holder.setLayout(totp_line)
+        self._totp_row.layout().addWidget(totp_holder)
+        self._copy_totp_action = self._totp_row.add_action(
+            "Copy", self._copy_totp, "Copy one-time code"
         )
-        totp_row.addWidget(self._copy_totp_button)
-        self._totp_card.body.addLayout(totp_row)
-        self._totp_card.hide()
-        layout.addWidget(self._totp_card)
+        self._totp_row.hide()
+        layout.addWidget(self._totp_row)
 
+        layout.addSpacing(16)
         self._meta_label = QLabel("")
         self._meta_label.setObjectName("Faint")
-        layout.addSpacing(4)
+        self._meta_label.setWordWrap(True)
         layout.addWidget(self._meta_label)
         layout.addStretch(1)
 
-        scroll.setWidget(content)
+        # Stretch lets the document column reach its 560 px reading width and
+        # stay left aligned once the panel is wider than that.
+        holder_layout.addWidget(content, 1, Qt.AlignLeft | Qt.AlignTop)
+        scroll.setWidget(holder)
         self._detail_stack.addWidget(scroll)
         outer.addWidget(self._detail_stack)
-        return container
+        return self._detail_panel
 
     def _build_detail_empty(self) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(24, 24, 24, 24)
-        layout.setSpacing(6)
+        layout.setSpacing(0)
         layout.addStretch(1)
 
         illustration = QLabel()
         illustration.setAlignment(Qt.AlignCenter)
-        illustration.setPixmap(icons.illustration_pixmap("no-selection", 210))
+        illustration.setPixmap(icons.illustration_pixmap("no-selection", 120))
         layout.addWidget(illustration)
 
-        title = QLabel("Select an entry to view details")
-        title.setObjectName("Heading")
-        title.setAlignment(Qt.AlignCenter)
-        layout.addWidget(title)
-
-        subtitle = QLabel("Decrypted fields appear here while the vault is unlocked.")
-        subtitle.setObjectName("Muted")
-        subtitle.setAlignment(Qt.AlignCenter)
-        subtitle.setWordWrap(True)
-        subtitle.setMinimumHeight(50)
-        subtitle.setMaximumWidth(380)
-        layout.addWidget(subtitle, alignment=Qt.AlignHCenter)
-        layout.addSpacing(18)
-
-        shortcuts = QHBoxLayout()
-        shortcuts.setSpacing(10)
-        shortcuts.addStretch(1)
-        for key, label in (("Ctrl+N", "New entry"), ("Ctrl+F", "Search"), ("Ctrl+L", "Lock")):
-            shortcuts.addWidget(self._shortcut_chip(key, label))
-        shortcuts.addStretch(1)
-        layout.addLayout(shortcuts)
+        line = QLabel("Select an entry.")
+        line.setObjectName("Faint")
+        line.setAlignment(Qt.AlignCenter)
+        layout.addWidget(line)
         layout.addStretch(1)
         return page
 
-    @staticmethod
-    def _shortcut_chip(key: str, label: str) -> QWidget:
-        widget = QWidget()
-        row = QHBoxLayout(widget)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(6)
-        cap = QLabel(key)
-        cap.setObjectName("KeyCap")
-        row.addWidget(cap)
-        text = QLabel(label)
-        text.setObjectName("Caption")
-        row.addWidget(text)
-        return widget
-
     def _value_label(
-        self, mono: bool = False, size: int = 14, muted: bool = False, wrap: bool = False
+        self,
+        mono: bool = False,
+        size: int = TYPE["value"],
+        wrap: bool = False,
     ) -> QLabel:
-        # Values elide with an ellipsis instead of being chopped mid-glyph at
-        # the card edge; notes wrap because they are multi-line.
         label: QLabel = QLabel("") if wrap else ElidedLabel("")
-        label.setObjectName("Muted" if muted else "Body")
+        label.setObjectName("Muted" if wrap else "Value")
         label.setTextFormat(Qt.PlainText)
         label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         if wrap:
             label.setWordWrap(True)
+            label.setFont(ui_font(13))
+            label.setStyleSheet(f"color: {palette().secondary};")
         if mono:
-            font = QFont(["Cascadia Mono", "Consolas", "Courier New"])
-            font.setPixelSize(size)
-            label.setFont(font)
+            from app.ui.theme import mono_font
+
+            label.setFont(mono_font(size))
         return label
-
-    def _action_button(self, name: str, tooltip: str, callback) -> IconButton:
-        button = IconButton(name, 17, palette().text_muted, tooltip)
-        button.setFixedSize(32, 32)
-        button.clicked.connect(callback)
-        return button
-
-    def _field_card(
-        self, caption: str, value: QWidget, buttons: list[IconButton]
-    ) -> Card:
-        card = Card(margins=(18, 12, 14, 14), spacing=4)
-        caption_label = QLabel(caption)
-        caption_label.setObjectName("FieldLabel")
-        card.body.addWidget(caption_label)
-
-        row = QHBoxLayout()
-        row.setSpacing(8)
-        row.addWidget(value, 1)
-        for button in buttons:
-            row.addWidget(button, alignment=Qt.AlignTop)
-        card.body.addLayout(row)
-        return card
 
     # --------------------------------------------------------------- data
     def reload(self) -> None:
@@ -661,15 +616,14 @@ class VaultScreen(QWidget):
         self._mode = "all"
         self._filter = "all"
         self._password_visible = False
-        self._first_load = True
-        self._chips["all"].setChecked(True)
+        self._tabs["all"].setChecked(True)
         self.search.blockSignals(True)
         self.search.clear()
         self.search.blockSignals(False)
         self._clear_rows()
         self._clear_categories()
         self._totp_ring.stop()
-        self._totp_card.hide()
+        self._totp_row.hide()
         if self._drawer is not None:
             self._drawer.hide()
         self._list_title.setText("All items")
@@ -678,15 +632,19 @@ class VaultScreen(QWidget):
         self._sync_nav_state()
 
     def refresh_theme(self) -> None:
-        self._logo.setPixmap(icons.logo_pixmap(28))
+        self._logo.setPixmap(icons.logo_pixmap(22))
         self._wordmark.update()
+        self._paint_status_mark()
+        self._count_label.setStyleSheet(f"color: {palette().muted};")
+        self._category_text.setStyleSheet(f"color: {palette().muted};")
+        self._user_status.setStyleSheet(f"color: {palette().muted};")
         if self._vault.is_unlocked:
             self.reload()
         else:
             self.update()
 
     def refresh_icon(self) -> None:
-        self._logo.setPixmap(icons.logo_pixmap(28))
+        self._logo.setPixmap(icons.logo_pixmap(22))
 
     def _refresh_counts(self) -> None:
         entries = self._vault.entries()
@@ -703,10 +661,9 @@ class VaultScreen(QWidget):
             counts[entry.category] = counts.get(entry.category, 0) + 1
         self._clear_categories()
         for category in sorted(counts, key=str.casefold):
-            dot = color_for(category)
             item = SidebarItem(
                 category,
-                dot_color=dot,
+                dot_color=color_for(category),
                 compact=self._collapsed,
             )
             item.set_badge(counts[category])
@@ -726,7 +683,6 @@ class VaultScreen(QWidget):
             del self._category_items[category]
 
     def _clear_rows(self) -> None:
-        self._row_animations.clear()
         while self._rows_layout.count():
             item = self._rows_layout.takeAt(0)
             widget = item.widget()
@@ -759,30 +715,21 @@ class VaultScreen(QWidget):
 
         self._clear_rows()
         current_header = None
-        card_index = 0
         for entry in entries:
             header = "Favorites" if entry.favorite else (entry.site or "#")[0].upper()
             if header != current_header:
                 current_header = header
-                label = QLabel(header, self._rows_container)
-                label.setObjectName("SectionLabel")
-                label.setContentsMargins(6, 8, 0, 0)
+                label = CapsLabel(header)
+                label.setContentsMargins(16, 14, 0, 6)
                 self._rows_layout.addWidget(label)
-            card = EntryCard(
+            row = EntryRow(
                 entry,
                 selected=entry.id == self._selected_id,
                 parent=self._rows_container,
             )
-            card.clicked.connect(self._select_entry)
-            card.copy_username.connect(self._copy_entry_username)
-            card.copy_password.connect(self._copy_entry_password)
-            card.star_toggled.connect(self._star_entry)
-            self._rows_layout.addWidget(card)
-            if self._first_load:
-                self._fade_in(card, card_index)
-            card_index += 1
+            row.clicked.connect(self._select_entry)
+            self._rows_layout.addWidget(row)
         self._rows_layout.addStretch(1)
-        self._first_load = False
 
         count = len(entries)
         self._count_label.setText(str(count))
@@ -795,40 +742,28 @@ class VaultScreen(QWidget):
         else:
             title = "All items"
         self._list_title.setToolTip(title)
-        # The heading shares its row with the count pill and the New button, so
-        # long category names are elided to the space that is actually left.
-        header_width = self._list_title.parentWidget().width()
-        title_budget = max(80, header_width - 24 - 18 - 34 - 96 - 30)
         self._list_title.setText(
-            self._list_title.fontMetrics().elidedText(title, Qt.ElideRight, title_budget)
+            self._list_title.fontMetrics().elidedText(
+                title, Qt.ElideRight, max(80, self._list_title.width() - 8)
+            )
         )
 
         if entries:
             self._list_stack.setCurrentIndex(0)
         else:
-            total = self._vault.count()
-            if total == 0:
+            if self._vault.count() == 0:
                 self._list_empty.set_content(
-                    "empty-vault",
-                    "Your vault is ready",
-                    "Add your first login to get started.",
-                    "Add login",
+                    "empty-vault", "Nothing here yet.", "", "Add an entry"
                 )
                 self._list_empty.secondary.setVisible(True)
             elif self.search.text():
                 self._list_empty.set_content(
-                    "no-results",
-                    "Nothing matches your search",
-                    "Try a different word, or clear the search to see everything.",
-                    "Clear search",
+                    "no-results", "No results.", "", "Clear search"
                 )
                 self._list_empty.secondary.setVisible(False)
             else:
                 self._list_empty.set_content(
-                    "no-results",
-                    "Nothing in this filter",
-                    "Change the filter or category to see more entries.",
-                    "Show all entries",
+                    "no-results", "No results.", "", "Show everything"
                 )
                 self._list_empty.secondary.setVisible(False)
             self._list_stack.setCurrentIndex(1)
@@ -836,7 +771,6 @@ class VaultScreen(QWidget):
         self._render_detail()
 
     def _empty_action(self) -> None:
-        """The empty-state button adapts to why the list is empty."""
         if self._vault.count() == 0:
             self.new_entry()
             return
@@ -844,34 +778,11 @@ class VaultScreen(QWidget):
             self.search.clear()
             return
         self._filter = "all"
-        self._chips["all"].setChecked(True)
+        self._tabs["all"].setChecked(True)
         self._mode = "all"
         self._category = None
         self._sync_nav_state()
         self._refresh_list()
-
-    def _fade_in(self, widget: QWidget, index: int) -> None:
-        effect = QGraphicsOpacityEffect(widget)
-        effect.setOpacity(0.0)
-        widget.setGraphicsEffect(effect)
-        animation = QPropertyAnimation(effect, b"opacity", widget)
-        animation.setDuration(200)
-        animation.setStartValue(0.0)
-        animation.setEndValue(1.0)
-        animation.setEasingCurve(QEasingCurve.OutCubic)
-
-        def start() -> None:
-            animation.start()
-
-        def finish() -> None:
-            try:
-                widget.setGraphicsEffect(None)
-            except RuntimeError:
-                pass
-
-        animation.finished.connect(finish)
-        QTimer.singleShot(index * 30, start)
-        self._row_animations.append(animation)
 
     def _render_detail(self) -> None:
         entry = None
@@ -885,32 +796,20 @@ class VaultScreen(QWidget):
         self._detail_stack.setCurrentIndex(1)
         self._avatar.set_text(entry.initial)
         self._name.setText(entry.site)
-        self._username_value.setText(entry.username or "No username saved")
-        category = entry.category
-        self._category_chip.setText(
-            category if len(category) <= 18 else category[:17].rstrip() + "\u2026"
-        )
-        self._category_chip.setToolTip(category)
-        self._notes_value.setText(entry.notes or "No notes added.")
+        self._category_text.setText(entry.category)
+        self._username_value.setText(entry.username or "Not set")
+        self._notes_value.setText(entry.notes or "No notes.")
         self._meta_label.setText(
             f"Created {_format_timestamp(entry.created_at)}"
-            f"   ·   Last modified {_format_timestamp(entry.updated_at)}"
+            f"    Last modified {_format_timestamp(entry.updated_at)}"
         )
 
-        if entry.url:
-            display = entry.url.replace("https://", "").replace("http://", "").rstrip("/")
-            self._url_button.set_full_text(display)
-            # Hug the text, but never ask for more room than the row has.
-            text_width = self._url_button.fontMetrics().horizontalAdvance(display)
-            self._url_button.setMaximumWidth(max(60, min(320, text_width + 28)))
-            self._url_button.setToolTip(entry.url)
-            self._url_button.show()
-        else:
-            self._url_button.hide()
-        self._website_value.setText(entry.url or "No website saved")
+        self._website_value.setText(entry.url or "Not set")
+        self._open_action.setVisible(bool(entry.url))
+        self._website_row.setToolTip(entry.url)
 
         self._favorite_button.set_color(
-            palette().warning if entry.favorite else palette().text_muted
+            palette().accent if entry.favorite else palette().muted
         )
         self._favorite_button.set_icon_name("star-filled" if entry.favorite else "star")
         self._favorite_button.setToolTip(
@@ -918,25 +817,21 @@ class VaultScreen(QWidget):
         )
 
         self._password_value.setText(
-            entry.password if self._password_visible else "\u2022" * 12
+            entry.password if self._password_visible else "\u2022" * 10
         )
-        # Never expose the secret through an elided-label tooltip.
         self._password_value.setToolTip("")
-        self._eye_button.set_icon_name("eye-off" if self._password_visible else "eye")
-        self._eye_button.setToolTip(
-            "Hide password" if self._password_visible else "Show password"
-        )
-        self._copy_username_button.setEnabled(bool(entry.username))
-        self._copy_password_button.setEnabled(bool(entry.password))
-        self._eye_button.setEnabled(bool(entry.password))
-        self._meter.setVisible(bool(entry.password))
-        self._meter.set_password(entry.password)
+        self._eye_action.setText("Hide" if self._password_visible else "Show")
+        self._copy_username_action.setEnabled(bool(entry.username))
+        self._copy_password_action.setEnabled(bool(entry.password))
+        self._eye_action.setEnabled(bool(entry.password))
+        self._strength.setVisible(bool(entry.password))
+        self._strength.set_password(entry.password)
 
         if entry.totp_secret:
-            self._totp_card.show()
+            self._totp_row.show()
             self._totp_ring.set_secret(entry.totp_secret)
         else:
-            self._totp_card.hide()
+            self._totp_row.hide()
             self._totp_ring.stop()
 
     def _on_totp_code(self, code: str) -> None:
@@ -948,7 +843,7 @@ class VaultScreen(QWidget):
 
     def _set_filter(self, kind: str) -> None:
         self._filter = kind
-        self._chips[kind].setChecked(True)
+        self._tabs[kind].setChecked(True)
         self._refresh_list()
 
     def _set_mode(self, mode: str) -> None:
@@ -1003,10 +898,7 @@ class VaultScreen(QWidget):
         if entry_id:
             self._selected_id = entry_id
         self.reload()
-        self._notify(
-            "Entry saved to the vault." if created else "Entry updated.",
-            "success",
-        )
+        self._notify("Entry saved" if created else "Changes saved", "success")
 
     def new_entry(self, default_category: str = "") -> None:
         if not self._vault.is_unlocked:
@@ -1026,15 +918,14 @@ class VaultScreen(QWidget):
         if not confirm(
             self.window(),
             "Delete this entry?",
-            f'"{entry.site}" and its encrypted data will be permanently removed. '
-            "This cannot be undone.",
+            f"{entry.site} and its encrypted data will be removed. This cannot be undone.",
             confirm_text="Delete entry",
         ):
             return
         self._vault.delete_entry(entry.id)
         self._selected_id = None
         self.reload()
-        self._notify("Entry deleted.", "warning")
+        self._notify("Entry deleted", "warning")
 
     def _add_category(self) -> None:
         from app.ui.components.dialogs import prompt_text
@@ -1042,7 +933,7 @@ class VaultScreen(QWidget):
         name = prompt_text(
             self.window(),
             "New category",
-            "Name the category. Add an entry to keep it in your vault.",
+            "Name the category. Add an entry to keep it.",
             placeholder="Streaming",
         )
         if name:
@@ -1066,59 +957,59 @@ class VaultScreen(QWidget):
         self._vault.toggle_favorite(self._selected_id)
         self.reload()
 
-    def _star_entry(self, entry_id: int) -> None:
-        self._vault.toggle_favorite(entry_id)
-        self.reload()
-
-    def _entry_for(self, entry_id: int) -> Entry | None:
-        return self._vault.get_entry(entry_id)
-
     def _copy_entry_username(self, entry_id: int) -> None:
-        entry = self._entry_for(entry_id)
+        entry = self._vault.get_entry(entry_id)
         if entry and entry.username:
-            self._copy_text(entry.username, "Username copied", self._copy_username_button)
+            self._copy_text(entry.username, "Username copied", self._copy_username_action)
 
     def _copy_entry_password(self, entry_id: int) -> None:
-        entry = self._entry_for(entry_id)
+        entry = self._vault.get_entry(entry_id)
         if entry and entry.password:
-            self._copy_text(entry.password, "Password copied", self._copy_password_button)
+            self._copy_text(entry.password, "Password copied", self._copy_password_action)
 
     def _copy_username(self) -> None:
         entry = self._vault.get_entry(self._selected_id) if self._selected_id else None
         if entry and entry.username:
-            self._copy_text(entry.username, "Username copied", self._copy_username_button)
+            self._copy_text(entry.username, "Username copied", self._copy_username_action)
 
     def _copy_password(self) -> None:
         entry = self._vault.get_entry(self._selected_id) if self._selected_id else None
         if entry and entry.password:
-            self._copy_text(entry.password, "Password copied", self._copy_password_button)
+            self._copy_text(entry.password, "Password copied", self._copy_password_action)
 
     def _copy_totp(self) -> None:
         code = self._totp_code.text()
         if code and code != "------":
-            self._copy_text(code, "One-time code copied", self._copy_totp_button)
+            self._copy_text(code, "Code copied", self._copy_totp_action)
 
-    def _copy_text(self, text: str, message: str, button: IconButton | None) -> None:
+    def _copy_text(self, text: str, message: str, button: QPushButton | None) -> None:
         seconds = self._clipboard.timeout_seconds
         self._clipboard.copy_secret(text)
         if button is not None:
-            button.set_icon_name("check")
-            button.set_color(palette().success)
-            timer = QTimer(self)
-            timer.setSingleShot(True)
-
-            def restore() -> None:
-                button.set_icon_name("copy")
-                button.set_color(palette().text_muted)
-
-            timer.timeout.connect(restore)
-            timer.start(1400)
-            self._copy_timers[id(button)] = timer
+            self._flash(button, "Copied")
         self._notify(
             f"{message}. Clipboard clears in {seconds} seconds.",
             "success",
             progress_ms=seconds * 1000,
         )
+
+    def _flash(self, button: QPushButton, done_text: str) -> None:
+        """Show a short confirmation on a text action."""
+        original = button.property("originalText") or button.text()
+        button.setProperty("originalText", original)
+        button.setText(done_text)
+        timer = QTimer(self)
+        timer.setSingleShot(True)
+
+        def restore() -> None:
+            try:
+                button.setText(str(button.property("originalText") or original))
+            except RuntimeError:
+                pass
+
+        timer.timeout.connect(restore)
+        timer.start(1500)
+        self._copy_timers[id(button)] = timer
 
     def _open_url(self) -> None:
         entry = self._vault.get_entry(self._selected_id) if self._selected_id else None

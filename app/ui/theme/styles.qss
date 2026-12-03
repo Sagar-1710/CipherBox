@@ -3,9 +3,10 @@
 
 QWidget {
     color: %TEXT%;
-    font-family: "%UI_FAMILY%", "Segoe UI", Arial, sans-serif;
-    font-size: 13px;
 }
+
+/* Body type comes from the application font (Inter 13). Widgets that paint
+   with their own QFont keep it, because no family is forced here. */
 
 QMainWindow, QDialog {
     background: transparent;
@@ -159,7 +160,10 @@ QFrame#Sidebar {
 QFrame#ListPanel {
     background: %PANEL%;
     border: none;
-    border-right: 1px solid %HAIRLINE%;
+}
+
+QSplitter::handle {
+    background: %HAIRLINE%;
 }
 
 QWidget#DetailPanel {

@@ -9,7 +9,6 @@ from pathlib import Path
 
 from PySide6.QtCore import (
     QEvent,
-    QParallelAnimationGroup,
     QPoint,
     QPropertyAnimation,
     Qt,
@@ -21,9 +20,11 @@ from PySide6.QtWidgets import (
     QDialog,
     QFileDialog,
     QGraphicsOpacityEffect,
+    QLabel,
     QMainWindow,
     QStackedWidget,
     QVBoxLayout,
+    QWidget,
 )
 
 from app.core.vault import VaultService
@@ -31,7 +32,6 @@ from app.db.models import VaultSettings
 from app.services.autolock import AutoLock
 from app.services.clipboard import ClipboardService
 from app.ui.components import icons
-from app.ui.components.aurora import AuroraPanel
 from app.ui.components.dialogs import confirm
 from app.ui.components.title_bar import TitleBar
 from app.ui.components.toast import Toast
@@ -41,7 +41,8 @@ from app.ui.screens.settings import SettingsDialog
 from app.ui.screens.splash import SplashScreen
 from app.ui.screens.unlock import UnlockScreen
 from app.ui.settings_store import load_settings
-from app.ui.theme import apply_theme
+from app.ui.theme import apply_theme, resolve_theme
+from app.ui.theme.motion import duration, reduce_motion
 from app.ui.theme.tokens import WINDOW
 
 WM_NCHITTEST = 0x0084
@@ -71,7 +72,7 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(WINDOW["min_width"], WINDOW["min_height"])
         self.resize(WINDOW["default_width"], WINDOW["default_height"])
 
-        central = AuroraPanel()
+        central = QWidget()
         central.setObjectName("ContentRoot")
         layout = QVBoxLayout(central)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -128,33 +129,23 @@ class MainWindow(QMainWindow):
         if self.stack.currentWidget() is page:
             return
         self.stack.setCurrentWidget(page)
+        if reduce_motion():
+            return
         effect = QGraphicsOpacityEffect(page)
         effect.setOpacity(0.0)
         page.setGraphicsEffect(effect)
         fade = QPropertyAnimation(effect, b"opacity", self)
-        fade.setDuration(200)
+        fade.setDuration(duration("normal"))
         fade.setStartValue(0.0)
         fade.setEndValue(1.0)
 
-        target = page.pos()
-        page.move(target.x(), target.y() + 12)
-        slide = QPropertyAnimation(page, b"pos", self)
-        slide.setDuration(200)
-        slide.setStartValue(page.pos())
-        slide.setEndValue(target)
-
-        group = QParallelAnimationGroup(self)
-        group.addAnimation(fade)
-        group.addAnimation(slide)
-
         def finish() -> None:
             page.setGraphicsEffect(None)
-            page.move(target)
             self._fade_animation = None
 
-        group.finished.connect(finish)
-        group.start()
-        self._fade_animation = group
+        fade.finished.connect(finish)
+        fade.start()
+        self._fade_animation = fade
 
     def _route_start(self) -> None:
         if self.vault.has_vault():
@@ -215,18 +206,34 @@ class MainWindow(QMainWindow):
         app = QApplication.instance()
         if app is None:
             return
-        apply_theme(app, name)
+        overlay: QLabel | None = None
+        if not reduce_motion():
+            # Cross-fade: freeze the current look, restyle beneath it, fade out.
+            overlay = QLabel(self.centralWidget())
+            overlay.setPixmap(self.centralWidget().grab())
+            overlay.setGeometry(self.centralWidget().rect())
+            overlay.show()
+            overlay.raise_()
+
+        apply_theme(app, resolve_theme(name))
         self.title_bar.refresh_icon()
         self.title_bar.sync_maximize()
-        for page in (
-            self.splash,
-            self.create_screen,
-            self.totp_screen,
-            self.unlock_screen,
-            self.vault_screen,
-        ):
-            page.update()
+        self.splash.refresh_theme()
+        self.create_screen.refresh_theme()
+        self.unlock_screen.update()
         self.vault_screen.refresh_theme()
+
+        if overlay is not None:
+            effect = QGraphicsOpacityEffect(overlay)
+            effect.setOpacity(1.0)
+            overlay.setGraphicsEffect(effect)
+            fade = QPropertyAnimation(effect, b"opacity", self)
+            fade.setDuration(duration("panel"))
+            fade.setStartValue(1.0)
+            fade.setEndValue(0.0)
+            fade.finished.connect(overlay.deleteLater)
+            fade.start()
+            self._theme_fade = fade
 
     def _apply_settings(self) -> None:
         self.settings = load_settings(self.vault.db)

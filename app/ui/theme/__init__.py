@@ -59,7 +59,24 @@ def mono_font(size: int = TYPE["mono"], weight: QFont.Weight = QFont.Normal) -> 
 
 
 def app_font() -> QFont:
-    return ui_font(TYPE["body"])
+    # 13 px Inter reads as the specified 13.5 px body at 100 percent scaling.
+    return ui_font(13)
+
+
+def resolve_theme(name: str) -> str:
+    """Resolve "system" to the Windows colour scheme (default light)."""
+    if name in ("light", "dark"):
+        return name
+    app = QApplication.instance()
+    if app is None:
+        return "light"
+    try:
+        from PySide6.QtCore import Qt
+
+        scheme = app.styleHints().colorScheme()
+        return "dark" if scheme == Qt.ColorScheme.Dark else "light"
+    except Exception:
+        return "light"
 
 
 def apply_theme(app: QApplication, name: str) -> Palette:
@@ -88,6 +105,7 @@ __all__ = [
     "make_stylesheet",
     "mono_font",
     "palette",
+    "resolve_theme",
     "serif_font",
     "set_theme",
     "ui_font",

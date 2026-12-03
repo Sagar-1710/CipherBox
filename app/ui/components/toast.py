@@ -1,12 +1,10 @@
-"""Non-blocking toasts with auto-dismiss, hover pause and a clipboard timer."""
+"""Flat bottom-center toasts with auto-dismiss, hover pause and a timer line."""
 
 from __future__ import annotations
 
 from PySide6.QtCore import (
     Property,
     QEasingCurve,
-    QParallelAnimationGroup,
-    QPoint,
     QPropertyAnimation,
     QRectF,
     Qt,
@@ -23,16 +21,16 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.ui.components import icons
-from app.ui.components.aurora import accent_gradient
 from app.ui.components.buttons import IconButton
+from app.ui.theme import ui_font
 from app.ui.theme.colors import palette
+from app.ui.theme.motion import duration
 
-CARD_WIDTH = 380
+CARD_WIDTH = 420
 STACK_LIMIT = 3
 TOAST_GAP = 8
 
-# Requirement: success/info 3 s, warning 5 s, error/danger 7 s.
+# Success/info 3 s, warning 5 s, error 7 s.
 DURATIONS = {
     "success": 3000,
     "info": 3000,
@@ -42,7 +40,9 @@ DURATIONS = {
 }
 
 
-class _TimerBar(QWidget):
+class _TimerLine(QWidget):
+    """2 px line that drains while the toast is open."""
+
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self._value = 1.0
@@ -57,19 +57,17 @@ class _TimerBar(QWidget):
 
     value = Property(float, _get_value, _set_value)
 
-    def set_value(self, value: float) -> None:
-        self._set_value(value)
-
     def paintEvent(self, event) -> None:  # noqa: N802 - Qt naming
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing)
-        rect = QRectF(0, 0, self.width() * self._value, self.height())
-        painter.fillRect(rect, accent_gradient(QRectF(self.rect())))
+        painter.fillRect(
+            QRectF(0, 0, self.width() * self._value, self.height()),
+            QColor(palette().accent),
+        )
         painter.end()
 
 
 class ToastCard(QFrame):
-    """One toast panel. Dismisses itself and deletes after the fade."""
+    """One flat toast. Dismisses itself and deletes after the fade."""
 
     dismissing = Signal(object)
     finished = Signal(object)
@@ -92,35 +90,26 @@ class ToastCard(QFrame):
         self._hovered = False
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(14, 10, 10, 8)
-        layout.setSpacing(6)
+        layout.setContentsMargins(14, 9, 8, 0)
+        layout.setSpacing(7)
 
         row = QHBoxLayout()
-        row.setSpacing(10)
-        self._icon = QLabel()
-        self._icon.setFixedSize(18, 18)
-        row.addWidget(self._icon, alignment=Qt.AlignTop)
-
+        row.setSpacing(8)
         self._text = QLabel(text)
-        self._text.setObjectName("Body")
-        self._text.setWordWrap(True)
+        self._text.setFont(ui_font(13))
         self._text.setTextFormat(Qt.PlainText)
-        self._text.setMinimumWidth(220)
+        self._text.setWordWrap(False)
         row.addWidget(self._text, 1)
 
         self._close = IconButton(
-            "win-close",
-            12,
-            palette().text_faint,
-            "Dismiss notification",
-            parent=self,
+            "win-close", 12, palette().muted, "Dismiss notification", parent=self
         )
-        self._close.setFixedSize(24, 24)
+        self._close.setFixedSize(22, 22)
         self._close.clicked.connect(self.dismiss)
-        row.addWidget(self._close, alignment=Qt.AlignTop)
+        row.addWidget(self._close, alignment=Qt.AlignVCenter)
         layout.addLayout(row)
 
-        self._bar = _TimerBar()
+        self._bar = _TimerLine()
         self._bar.hide()
         layout.addWidget(self._bar)
         self._progress_ms = progress_ms
@@ -130,7 +119,7 @@ class ToastCard(QFrame):
         self.setGraphicsEffect(self._effect)
 
         self._show_animation = QPropertyAnimation(self._effect, b"opacity", self)
-        self._show_animation.setDuration(160)
+        self._show_animation.setDuration(duration("fast"))
         self._show_animation.setEasingCurve(QEasingCurve.OutCubic)
 
         self._bar_animation = QPropertyAnimation(self._bar, b"value", self)
@@ -144,7 +133,6 @@ class ToastCard(QFrame):
 
         self.set_message(text, kind, duration_ms, progress_ms)
 
-    # ------------------------------------------------------------- content
     @property
     def progress_visible(self) -> bool:
         return self._bar.isVisible()
@@ -161,18 +149,6 @@ class ToastCard(QFrame):
         self._duration = duration_ms
         self._remaining = duration_ms
         self._text.setText(text)
-
-        active = palette()
-        if kind == "success":
-            name, color = "check", active.success
-        elif kind == "warning":
-            name, color = "warning", active.warning
-        elif kind in ("danger", "error"):
-            name, color = "warning", active.danger
-        else:
-            name, color = "info", active.info
-        self._icon.setPixmap(icons.pixmap(name, color, 18))
-
         self._progress_ms = progress_ms
         self._bar.setVisible(progress_ms is not None)
         if progress_ms is not None:
@@ -194,7 +170,6 @@ class ToastCard(QFrame):
         if self._hovered:
             self._pause()
 
-    # ---------------------------------------------------------- lifecycle
     def _pause(self) -> None:
         if self._dismissing:
             return
@@ -232,23 +207,13 @@ class ToastCard(QFrame):
         self.dismissing.emit(self)
 
         fade = QPropertyAnimation(self._effect, b"opacity", self)
-        fade.setDuration(200)
+        fade.setDuration(duration("panel"))
         fade.setStartValue(self._effect.opacity())
         fade.setEndValue(0.0)
         fade.setEasingCurve(QEasingCurve.OutCubic)
-
-        slide = QPropertyAnimation(self, b"pos", self)
-        slide.setDuration(200)
-        slide.setStartValue(self.pos())
-        slide.setEndValue(self.pos() + QPoint(0, 12))
-        slide.setEasingCurve(QEasingCurve.OutCubic)
-
-        group = QParallelAnimationGroup(self)
-        group.addAnimation(fade)
-        group.addAnimation(slide)
-        group.finished.connect(self._finish)
-        self._group = group
-        group.start()
+        fade.finished.connect(self._finish)
+        self._group = fade
+        fade.start()
 
     def _finish(self) -> None:
         self.finished.emit(self)
@@ -256,7 +221,7 @@ class ToastCard(QFrame):
 
 
 class Toast(QWidget):
-    """A bottom-right stack of up to three toasts for one parent widget."""
+    """Up to three stacked toasts at the bottom center of one parent."""
 
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
@@ -337,6 +302,6 @@ class Toast(QWidget):
         parent = self.parentWidget()
         if parent is None:
             return
-        x = max(16, parent.width() - self.width() - 24)
-        y = max(16, parent.height() - self.height() - 24)
+        x = max(16, (parent.width() - self.width()) // 2)
+        y = max(16, parent.height() - self.height() - 28)
         self.move(x, y)

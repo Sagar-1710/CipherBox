@@ -26,7 +26,7 @@ def load_settings(db: Database) -> VaultSettings:
         auto_lock_minutes=_as_int(db.get_setting("auto_lock_minutes"), 5),
         clipboard_seconds=_as_int(db.get_setting("clipboard_seconds"), 20),
         lock_on_minimize=db.get_setting("lock_on_minimize", "0") == "1",
-        theme=db.get_setting("theme", "dark") or "dark",
+        theme=db.get_setting("theme", "system") or "system",
         show_passwords=db.get_setting("show_passwords", "0") == "1",
     )
 

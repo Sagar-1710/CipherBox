@@ -1,17 +1,19 @@
-"""Security report: weak, reused and old passwords, computed in the UI."""
+"""Security report: one summary sentence and three plain rows."""
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from app.core.generator import strength_for
 from app.core.vault import VaultService
 from app.ui.components.buttons import AppButton
-from app.ui.components.cards import Card
 from app.ui.components.dialogs import FramelessDialog
-from app.ui.components.ring_chart import RingChart
+from app.ui.components.typography import SerifLabel
+from app.ui.theme import ui_font
+from app.ui.theme.colors import palette
 
 
 def _age_days(value: str | None) -> int | None:
@@ -26,38 +28,34 @@ def _age_days(value: str | None) -> int | None:
     return (datetime.now(timezone.utc) - moment).days
 
 
-def _stat_card(
-    title: str, count: int, description: str, on_review=None
-) -> QWidget:
-    card = Card(margins=(18, 16, 18, 16), spacing=4)
-    header = QHBoxLayout()
-    header.setSpacing(8)
-    value = QLabel(str(count))
-    value.setObjectName("Title")
-    header.addWidget(value)
-    header.addStretch(1)
-    review = AppButton("Review", "link")
-    if on_review is not None:
+class _ReportRow(QFrame):
+    """Name, count and a Review text button, separated by a hairline."""
+
+    def __init__(self, title: str, count: int, on_review, parent=None) -> None:
+        super().__init__(parent)
+        self.setObjectName("FieldRow")
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 10, 0, 11)
+        layout.setSpacing(12)
+
+        name = QLabel(title)
+        name.setFont(ui_font(13))
+        layout.addWidget(name, 1)
+
+        value = QLabel(str(count))
+        value.setFont(ui_font(15))
+        layout.addWidget(value)
+
+        review = AppButton("Review", "link")
         review.clicked.connect(on_review)
-    header.addWidget(review)
-    card.body.addLayout(header)
-    name = QLabel(title)
-    name.setStyleSheet("font-weight: 600;")
-    card.body.addWidget(name)
-    note = QLabel(description)
-    note.setObjectName("Caption")
-    note.setWordWrap(True)
-    card.body.addWidget(note)
-    return card
+        layout.addWidget(review)
 
 
 class SecurityReportDialog(FramelessDialog):
     """Reads the unlocked entries and scores their password hygiene."""
 
     def __init__(self, vault: VaultService, parent=None) -> None:
-        super().__init__(
-            parent, "Security report", width=620, close_on_outside_click=True
-        )
+        super().__init__(parent, "Security report", width=540, close_on_outside_click=True)
         entries = vault.entries()
         passwords = [entry for entry in entries if entry.password]
         weak = [entry for entry in passwords if strength_for(entry.password)[0] <= 1]
@@ -65,11 +63,7 @@ class SecurityReportDialog(FramelessDialog):
         for entry in passwords:
             seen[entry.password] = seen.get(entry.password, 0) + 1
         reused = [entry for entry in passwords if seen[entry.password] > 1]
-        old = [
-            entry
-            for entry in passwords
-            if (_age_days(entry.updated_at) or 0) > 180
-        ]
+        old = [entry for entry in passwords if (_age_days(entry.updated_at) or 0) > 180]
         healthy = [
             entry
             for entry in passwords
@@ -77,35 +71,33 @@ class SecurityReportDialog(FramelessDialog):
             and seen[entry.password] == 1
             and (_age_days(entry.updated_at) or 0) <= 180
         ]
-        score = len(healthy) / len(passwords) if passwords else 0.0
 
-        hero = QHBoxLayout()
-        hero.setSpacing(22)
-        ring = RingChart(score, "Vault score")
-        hero.addWidget(ring)
-
-        summary = QVBoxLayout()
-        summary.setSpacing(6)
-        title = QLabel("Your password health")
-        title.setObjectName("Heading")
-        summary.addWidget(title)
-        if entries:
-            text = (
-                f"{len(healthy)} of {len(passwords)} saved passwords are strong, unique "
-                "and up to date. Fix the items below to raise the score."
-            )
+        total = len(passwords)
+        attention = len({id(entry) for entry in weak + reused + old})
+        if not total:
+            summary = "Nothing to check yet."
+        elif attention:
+            noun = "password needs" if attention == 1 else "passwords need"
+            summary = f"{attention} {noun} attention."
         else:
-            text = "Add a few logins and CipherBox will score their password health here."
-        caption = QLabel(text)
-        caption.setObjectName("Muted")
-        caption.setWordWrap(True)
-        summary.addWidget(caption)
-        summary.addStretch(1)
-        hero.addLayout(summary, 1)
-        self.content.addLayout(hero)
+            summary = "Every password looks current."
+
+        layout = QVBoxLayout()
+        layout.setSpacing(4)
+        layout.addWidget(SerifLabel(summary, 22))
+
+        detail = QLabel(
+            f"{len(healthy)} of {total} saved passwords are strong, unique and current."
+            if total
+            else "Add a login and CipherBox will check it here."
+        )
+        detail.setObjectName("Secondary")
+        detail.setWordWrap(True)
+        layout.addWidget(detail)
+        self.content.addLayout(layout)
 
         self._review = QLabel("")
-        self._review.setObjectName("InfoBanner")
+        self._review.setObjectName("Secondary")
         self._review.setWordWrap(True)
         self._review.hide()
 
@@ -113,45 +105,40 @@ class SecurityReportDialog(FramelessDialog):
             if not entries_list:
                 self._review.setText(empty_text)
             else:
-                names = ", ".join(entry.site for entry in entries_list[:8])
-                more = "" if len(entries_list) <= 8 else f" and {len(entries_list) - 8} more"
-                self._review.setText(f"Review these entries: {names}{more}.")
+                names = ", ".join(entry.site for entry in entries_list[:6])
+                more = "" if len(entries_list) <= 6 else f" and {len(entries_list) - 6} more"
+                self._review.setText(f"{names}{more}")
             self._review.show()
 
-        stats = QHBoxLayout()
-        stats.setSpacing(12)
-        stats.addWidget(
-            _stat_card(
-                "Weak passwords",
+        rows = QWidget()
+        rows_layout = QVBoxLayout(rows)
+        rows_layout.setContentsMargins(0, 0, 0, 0)
+        rows_layout.setSpacing(0)
+        rows_layout.addWidget(
+            _ReportRow(
+                "Weak",
                 len(weak),
-                "Fewer than 2 strength segments.",
-                lambda: review(weak, "No weak passwords. Every saved secret has decent strength."),
+                lambda: review(weak, "No weak passwords."),
             )
         )
-        stats.addWidget(
-            _stat_card(
-                "Reused passwords",
+        rows_layout.addWidget(
+            _ReportRow(
+                "Reused",
                 len(reused),
-                "The same secret on several sites.",
-                lambda: review(reused, "No reused passwords. Every login has a unique secret."),
+                lambda: review(reused, "No reused passwords."),
             )
         )
-        stats.addWidget(
-            _stat_card(
-                "Old passwords",
+        rows_layout.addWidget(
+            _ReportRow(
+                "Old",
                 len(old),
-                "Not changed in the last 180 days.",
-                lambda: review(old, "No old passwords. Everything was updated recently."),
+                lambda: review(old, "Nothing older than 180 days."),
             )
         )
-        self.content.addLayout(stats)
+        self.add_widget(rows)
         self.add_widget(self._review)
 
-        foot = QLabel(
-            "The score is calculated on this PC from the decrypted entries. "
-            "Nothing is uploaded."
-        )
+        foot = QLabel("Calculated on this PC while the vault is unlocked.")
         foot.setObjectName("Faint")
         foot.setWordWrap(True)
         self.add_widget(foot)
-

@@ -21,7 +21,7 @@ from app.paths import default_vault_path
 from app.ui.components import icons
 from app.ui.main_window import MainWindow
 from app.ui.settings_store import load_settings
-from app.ui.theme import apply_theme
+from app.ui.theme import apply_theme, resolve_theme
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -49,7 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     database = Database(args.vault or default_vault_path())
     vault = VaultService(database)
     settings = load_settings(database)
-    apply_theme(app, settings.theme)
+    apply_theme(app, resolve_theme(settings.theme))
 
     window = MainWindow(vault, settings)
     window.show()

@@ -10,7 +10,7 @@ from app.db.database import Database
 from app.db.models import Entry
 from app.services.clipboard import ClipboardService
 from app.ui.components.empty_state import EmptyState
-from app.ui.components.entry_row import EntryCard
+from app.ui.components.entry_row import EntryRow
 from app.ui.screens.main import VaultScreen
 
 
@@ -33,7 +33,7 @@ def _app() -> QApplication:
     return QApplication.instance() or QApplication([])
 
 
-def test_entry_card_does_not_show_child_as_window():
+def test_entry_row_does_not_show_child_as_window():
     app = _app()
     spy = _WindowShowSpy()
     app.installEventFilter(spy)
@@ -49,7 +49,7 @@ def test_entry_card_does_not_show_child_as_window():
             totp_secret="",
             favorite=True,
         )
-        card = EntryCard(entry, selected=True)
+        card = EntryRow(entry, selected=True)
         assert spy.shown_windows == []
         card.deleteLater()
     finally:

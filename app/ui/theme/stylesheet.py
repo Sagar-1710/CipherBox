@@ -16,8 +16,9 @@ def make_stylesheet(active: Palette) -> str:
     for token, value in sorted(active.tokens().items(), key=lambda item: -len(item[0])):
         text = text.replace(token, value)
     # Icon URLs need forward slashes even on Windows.
-    text = text.replace("%CHECK_ICON%", icon_path("check-on-accent").as_posix())
-    text = text.replace("%CHEVRON_DOWN%", icon_path("chevron-down").as_posix())
+    check = "check-on-accent-dark" if active.is_dark else "check-on-accent"
+    text = text.replace("%CHECK_ICON%", icon_path(check).as_posix())
+    text = text.replace("%CHEVRON_DOWN%", icon_path("chevron-down-muted").as_posix())
     text = text.replace("%QR_INK%", QR_INK)
     text = text.replace("%QR_PAPER%", QR_PAPER)
     text = text.replace("%SERIF_FAMILY%", "Newsreader")

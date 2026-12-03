@@ -1,4 +1,4 @@
-"""Right-side drawer with a dimmed backdrop and a slide animation."""
+"""Right-side form panel with a hairline edge and a short slide."""
 
 from __future__ import annotations
 
@@ -7,18 +7,17 @@ from PySide6.QtCore import (
     QParallelAnimationGroup,
     QPoint,
     QPropertyAnimation,
-    Property,
     Qt,
     Signal,
 )
-from PySide6.QtGui import QColor, QPainter
-from PySide6.QtWidgets import QFrame, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QGraphicsOpacityEffect, QVBoxLayout, QWidget
 
-from app.ui.theme.tokens import MOTION, QR_INK, WINDOW
+from app.ui.theme.motion import duration, slide
+from app.ui.theme.tokens import WINDOW
 
 
 class Drawer(QWidget):
-    """Overlay panel used for the add/edit entry form."""
+    """Overlay that hosts the add/edit form at the right edge."""
 
     closed = Signal()
 
@@ -30,36 +29,31 @@ class Drawer(QWidget):
         self.hide()
 
         self.card = QFrame(self)
-        self.card.setObjectName("DrawerCard")
+        self.card.setObjectName("SidePanel")
         self.body = QVBoxLayout(self.card)
-        self.body.setContentsMargins(28, 24, 28, 24)
-        self.body.setSpacing(16)
+        self.body.setContentsMargins(26, 22, 26, 22)
+        self.body.setSpacing(14)
+        self.card.setFixedWidth(width)
 
-        self._animation = QPropertyAnimation(self.card, b"pos", self)
-        self._animation.setDuration(MOTION["slow"])
-        self._animation.setEasingCurve(QEasingCurve.OutCubic)
-        self._animation.finished.connect(self._after_animation)
+        self._effect = QGraphicsOpacityEffect(self.card)
+        self._effect.setOpacity(1.0)
+        self.card.setGraphicsEffect(self._effect)
 
-        self._dim = 0.0
-        self._dim_animation = QPropertyAnimation(self, b"dim", self)
-        self._dim_animation.setDuration(MOTION["normal"])
+        self._slide_animation = QPropertyAnimation(self.card, b"pos", self)
+        self._slide_animation.setDuration(duration("panel"))
+        self._slide_animation.setEasingCurve(QEasingCurve.OutCubic)
+
+        self._fade_animation = QPropertyAnimation(self._effect, b"opacity", self)
+        self._fade_animation.setDuration(duration("panel"))
+        self._fade_animation.setEasingCurve(QEasingCurve.OutCubic)
+
         self._group = QParallelAnimationGroup(self)
-        self._group.addAnimation(self._animation)
-        self._group.addAnimation(self._dim_animation)
+        self._group.addAnimation(self._slide_animation)
+        self._group.addAnimation(self._fade_animation)
+        self._fade_animation.finished.connect(self._after_animation)
 
         self.setFocusPolicy(Qt.StrongFocus)
 
-    # ------------------------------------------------------------ properties
-    def _get_dim(self) -> float:
-        return self._dim
-
-    def _set_dim(self, value: float) -> None:
-        self._dim = value
-        self.update()
-
-    dim = Property(float, _get_dim, _set_dim)
-
-    # ---------------------------------------------------------------- public
     def open(self) -> None:
         parent = self.parentWidget()
         if parent is None:
@@ -69,17 +63,19 @@ class Drawer(QWidget):
         width = min(self._width, max(320, parent.width() - 80))
         self.card.setFixedWidth(width)
         self.card.setFixedHeight(parent.height())
-        self.card.move(parent.width(), 0)
+        target_x = parent.width() - width
+        self.card.move(target_x + slide(), 0)
+        self._effect.setOpacity(0.0)
         self.show()
         self.raise_()
         self.setFocus()
-        self._dim = 0.0
-        self._animation.stop()
-        self._animation.setStartValue(self.card.pos())
-        self._animation.setEndValue(QPoint(parent.width() - width, 0))
-        self._dim_animation.stop()
-        self._dim_animation.setStartValue(0.0)
-        self._dim_animation.setEndValue(1.0)
+
+        self._slide_animation.stop()
+        self._slide_animation.setStartValue(self.card.pos())
+        self._slide_animation.setEndValue(QPoint(target_x, 0))
+        self._fade_animation.stop()
+        self._fade_animation.setStartValue(0.0)
+        self._fade_animation.setEndValue(1.0)
         self._group.start()
 
     def close_drawer(self) -> None:
@@ -90,12 +86,12 @@ class Drawer(QWidget):
             self.hide()
             return
         self._closing = True
-        self._animation.stop()
-        self._animation.setStartValue(self.card.pos())
-        self._animation.setEndValue(QPoint(parent.width(), 0))
-        self._dim_animation.stop()
-        self._dim_animation.setStartValue(self._dim)
-        self._dim_animation.setEndValue(0.0)
+        self._slide_animation.stop()
+        self._slide_animation.setStartValue(self.card.pos())
+        self._slide_animation.setEndValue(QPoint(parent.width(), 0))
+        self._fade_animation.stop()
+        self._fade_animation.setStartValue(self._effect.opacity())
+        self._fade_animation.setEndValue(0.0)
         self._group.start()
 
     def _after_animation(self) -> None:
@@ -104,20 +100,11 @@ class Drawer(QWidget):
             self._closing = False
             self.closed.emit()
 
-    # ---------------------------------------------------------------- events
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt naming
         super().resizeEvent(event)
         if self.isVisible():
             self.card.setFixedHeight(self.height())
             self.card.move(self.width() - self.card.width(), 0)
-
-    def paintEvent(self, event) -> None:  # noqa: N802 - Qt naming
-        painter = QPainter(self)
-        alpha = int(165 * self._dim)
-        shade = QColor(QR_INK)
-        shade.setAlpha(alpha)
-        painter.fillRect(self.rect(), shade)
-        painter.end()
 
     def mousePressEvent(self, event) -> None:  # noqa: N802 - Qt naming
         if not self.card.geometry().contains(event.position().toPoint()):

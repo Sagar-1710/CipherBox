@@ -1,12 +1,11 @@
-"""Circular TOTP countdown ring with the current six-digit code."""
+"""Small circular countdown for the one-time password row."""
 
 from __future__ import annotations
 
-import math
 import time
 
 from PySide6.QtCore import QRectF, QTimer, Qt, Signal
-from PySide6.QtGui import QColor, QConicalGradient, QFont, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
 from app.core import totp
@@ -16,11 +15,11 @@ PERIOD = 30
 
 
 class TotpRing(QWidget):
-    """Paints a 30 second arc and emits a fresh code every step."""
+    """A 2 px arc showing the seconds left in the current step."""
 
     code_changed = Signal(str)
 
-    def __init__(self, size: int = 46, parent=None) -> None:
+    def __init__(self, size: int = 30, parent=None) -> None:
         super().__init__(parent)
         self._secret = ""
         self._code = ""
@@ -57,26 +56,25 @@ class TotpRing(QWidget):
             self.code_changed.emit(code)
         self.update()
 
+    def refresh_theme(self) -> None:
+        self.update()
+
     def paintEvent(self, event) -> None:  # noqa: N802 - Qt naming
         active = palette()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-        rect = QRectF(6, 6, self.width() - 12, self.height() - 12)
+        rect = QRectF(2.5, 2.5, self.width() - 5, self.height() - 5)
 
-        painter.setPen(QPen(QColor(active.border_strong), 4, Qt.SolidLine, Qt.RoundCap))
-        painter.drawArc(rect, 0, 360 * 16)
+        painter.setPen(QPen(QColor(active.hairline), 2))
+        painter.drawEllipse(rect)
 
-        gradient = QConicalGradient(rect.center(), 90)
-        gradient.setColorAt(0.0, QColor(active.accent))
-        gradient.setColorAt(1.0, QColor(active.accent_2))
         span = int(round(-360 * 16 * (self._remaining / PERIOD)))
-        painter.setPen(QPen(gradient, 4, Qt.SolidLine, Qt.RoundCap))
+        painter.setPen(QPen(QColor(active.accent), 2, Qt.SolidLine, Qt.FlatCap))
         painter.drawArc(rect, 90 * 16, span)
 
         font = QFont(self.font())
-        font.setPixelSize(13)
-        font.setWeight(QFont.DemiBold)
+        font.setPixelSize(9)
         painter.setFont(font)
-        painter.setPen(QColor(active.text))
+        painter.setPen(QColor(active.muted))
         painter.drawText(rect, Qt.AlignCenter, str(self._remaining))
         painter.end()

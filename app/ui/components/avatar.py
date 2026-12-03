@@ -1,39 +1,27 @@
-"""Deterministic avatar tiles and category colours for entries."""
+"""Monogram circles drawn with a hairline ring."""
 
 from __future__ import annotations
 
-import hashlib
-
 from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath
+from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
-from app.ui.theme.colors import palette
-from app.ui.theme.tokens import AVATAR_COLORS
+from app.ui.theme.colors import monogram_color, palette
+from app.ui.theme import serif_font
 
 
 def color_for(text: str) -> str:
-    """Pick a stable avatar colour from a site or category (no network)."""
-    digest = hashlib.sha256((text or "?").strip().casefold().encode("utf-8")).digest()
-    return AVATAR_COLORS[digest[0] % len(AVATAR_COLORS)]
+    """Stable earthy colour for a name or category (no network)."""
+    return monogram_color(text)
 
 
-def _tint(accent: QColor, base: QColor, alpha: float) -> QColor:
-    return QColor(
-        round(accent.red() * alpha + base.red() * (1 - alpha)),
-        round(accent.green() * alpha + base.green() * (1 - alpha)),
-        round(accent.blue() * alpha + base.blue() * (1 - alpha)),
-    )
+class Avatar(QWidget):
+    """Circular monogram: hairline ring, serif letter in its palette colour."""
 
-
-class AvatarTile(QWidget):
-    """Rounded tile with a letter on a tinted avatar colour."""
-
-    def __init__(self, text: str = "?", size: int = 44, parent=None, radius: int | None = None) -> None:
+    def __init__(self, text: str = "?", size: int = 32, parent=None) -> None:
         super().__init__(parent)
         self._text = (text or "?").strip()[:1].upper() or "?"
         self._size = size
-        self._radius = size * 0.32 if radius is None else radius
         self.setFixedSize(size, size)
 
     def set_text(self, text: str) -> None:
@@ -47,23 +35,18 @@ class AvatarTile(QWidget):
         active = palette()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-        rect = QRectF(0, 0, self._size, self._size)
-        path = QPainterPath()
-        path.addRoundedRect(rect, self._radius, self._radius)
+        rect = QRectF(0.5, 0.5, self._size - 1, self._size - 1)
+        painter.setPen(QPen(QColor(active.hairline_strong), 1))
+        painter.setBrush(Qt.NoBrush)
+        painter.drawEllipse(rect)
 
-        accent = QColor(color_for(self._text))
-        if active.name == "light":
-            background = _tint(accent, QColor(active.card), 0.15)
-            letter = accent.darker(160)
-        else:
-            background = _tint(accent, QColor(active.card), 0.18)
-            letter = accent
-        painter.fillPath(path, background)
-
-        font = QFont(self.font())
-        font.setPixelSize(max(13, int(self._size * 0.4)))
-        font.setWeight(QFont.Bold)
+        font = serif_font(max(11, int(self._size * 0.46)))
+        font.setWeight(QFont.Normal)
         painter.setFont(font)
-        painter.setPen(letter)
-        painter.drawText(rect, Qt.AlignCenter, self._text)
+        painter.setPen(QColor(monogram_color(self._text)))
+        painter.drawText(QRectF(0, 0, self._size, self._size), Qt.AlignCenter, self._text)
         painter.end()
+
+
+# Kept as an alias for code written against the previous widget name.
+AvatarTile = Avatar

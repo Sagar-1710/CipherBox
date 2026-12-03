@@ -1,4 +1,4 @@
-"""Settings dialog: auto-lock, clipboard, theme, backups and password change."""
+"""Settings: one column of hairline-separated rows."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QDialog,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QScrollArea,
@@ -18,30 +19,33 @@ from app import APP_NAME, APP_VERSION
 from app.core.vault import InvalidPasswordError, VaultService
 from app.db.models import VaultSettings
 from app.ui.components.buttons import AppButton
-from app.ui.components.cards import Card, Divider
 from app.ui.components.dialogs import FramelessDialog
 from app.ui.components.inputs import (
     LabeledField,
     PasswordField,
-    StrengthMeter,
+    StrengthLine,
     ToggleSwitch,
 )
+from app.ui.components.typography import CapsLabel, SerifLabel
 from app.ui.settings_store import save_settings
+from app.ui.theme import ui_font
+from app.ui.theme.colors import palette
 
 
-def _setting_row(title: str, description: str, control: QWidget) -> QWidget:
-    row = QWidget()
+def _setting_row(title: str, description: str, control: QWidget) -> QFrame:
+    row = QFrame()
+    row.setObjectName("FieldRow")
     layout = QHBoxLayout(row)
-    layout.setContentsMargins(0, 0, 0, 0)
-    layout.setSpacing(16)
+    layout.setContentsMargins(0, 11, 0, 12)
+    layout.setSpacing(24)
 
     text_column = QVBoxLayout()
     text_column.setSpacing(2)
     title_label = QLabel(title)
-    title_label.setStyleSheet("font-weight: 600;")
+    title_label.setFont(ui_font(13))
     text_column.addWidget(title_label)
     description_label = QLabel(description)
-    description_label.setObjectName("Caption")
+    description_label.setObjectName("Secondary")
     description_label.setWordWrap(True)
     text_column.addWidget(description_label)
     layout.addLayout(text_column, 1)
@@ -53,14 +57,14 @@ class ChangeMasterPasswordDialog(FramelessDialog):
     """Re-keys the vault after verifying the current password."""
 
     def __init__(self, vault: VaultService, parent=None) -> None:
-        super().__init__(parent, "Change master password", width=540)
+        super().__init__(parent, "Change master password", width=460)
         self._vault = vault
 
         note = QLabel(
-            "Every entry is re-encrypted with the new password. Your two-factor "
-            "authentication and recovery codes stay the same."
+            "Every entry is encrypted again with the new password. Two-factor "
+            "authentication and recovery codes do not change."
         )
-        note.setObjectName("Muted")
+        note.setObjectName("Secondary")
         note.setWordWrap(True)
         self.add_widget(note)
 
@@ -73,14 +77,14 @@ class ChangeMasterPasswordDialog(FramelessDialog):
         self.confirm = PasswordField("Repeat new password")
         self.add_widget(LabeledField("Confirm new password", self.confirm))
 
-        self.meter = StrengthMeter()
+        self.meter = StrengthLine()
         self.new.textChanged.connect(self.meter.set_password)
         self.add_widget(self.meter)
 
         self._error = self.error_banner()
 
         buttons = QHBoxLayout()
-        buttons.setSpacing(10)
+        buttons.setSpacing(8)
         cancel = AppButton("Cancel", "ghost")
         cancel.clicked.connect(self.reject)
         self._save = AppButton("Change password", "primary")
@@ -127,7 +131,7 @@ class ChangeMasterPasswordDialog(FramelessDialog):
 
 
 class SettingsDialog(FramelessDialog):
-    """User preferences and maintenance actions."""
+    """Preferences and maintenance actions in a single column."""
 
     theme_changed = Signal(str)
     settings_changed = Signal()
@@ -136,30 +140,25 @@ class SettingsDialog(FramelessDialog):
     password_changed = Signal()
 
     def __init__(self, vault: VaultService, settings: VaultSettings, parent=None) -> None:
-        super().__init__(
-            parent, "Settings", width=640, close_on_outside_click=True
-        )
+        super().__init__(parent, "Settings", width=640, close_on_outside_click=True)
         self._vault = vault
         self._settings = settings
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.NoFrame)
-        scroll.setFixedHeight(560)
+        scroll.setFixedHeight(540)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         body = QWidget()
         body_layout = QVBoxLayout(body)
-        body_layout.setContentsMargins(0, 0, 8, 0)
-        body_layout.setSpacing(14)
+        body_layout.setContentsMargins(0, 0, 12, 0)
+        body_layout.setSpacing(0)
 
         # ---------------------------------------------------------- security
-        security = Card(margins=(20, 18, 20, 18), spacing=12)
-        heading = QLabel("Security")
-        heading.setObjectName("Subheading")
-        security.add(heading)
+        body_layout.addWidget(self._section("Security"))
 
         self.auto_lock = QComboBox()
-        lock_values = [
+        for label, value in (
             ("1 minute", 1),
             ("5 minutes", 5),
             ("10 minutes", 10),
@@ -167,121 +166,114 @@ class SettingsDialog(FramelessDialog):
             ("30 minutes", 30),
             ("1 hour", 60),
             ("Never", 0),
-        ]
-        for label, value in lock_values:
+        ):
             self.auto_lock.addItem(label, value)
         self._select_data(self.auto_lock, settings.auto_lock_minutes)
         self.auto_lock.currentIndexChanged.connect(self._on_auto_lock)
-        security.add(
+        body_layout.addWidget(
             _setting_row(
-                "Auto-lock after inactivity",
-                "Clear the key from memory after a period without input.",
+                "Auto-lock",
+                "Clear the key from memory after this long without input.",
                 self.auto_lock,
             )
         )
-        security.add(Divider())
 
         self.clipboard_combo = QComboBox()
         for value in (10, 20, 30, 60):
             self.clipboard_combo.addItem(f"{value} seconds", value)
         self._select_data(self.clipboard_combo, settings.clipboard_seconds)
         self.clipboard_combo.currentIndexChanged.connect(self._on_clipboard)
-        security.add(
+        body_layout.addWidget(
             _setting_row(
                 "Clear clipboard",
-                "Copied passwords are removed from the clipboard after this delay.",
+                "Copied passwords leave the clipboard after this delay.",
                 self.clipboard_combo,
             )
         )
-        security.add(Divider())
 
         self.lock_minimize = ToggleSwitch(settings.lock_on_minimize)
         self.lock_minimize.toggled.connect(self._on_lock_minimize)
-        security.add(
+        body_layout.addWidget(
             _setting_row(
                 "Lock when minimized",
-                "Require both factors again whenever the window is minimized.",
+                "Ask for both factors again when the window is minimized.",
                 self.lock_minimize,
             )
         )
-        security.add(Divider())
 
-        change_row = QHBoxLayout()
-        change_text = QLabel("Master password")
-        change_text.setStyleSheet("font-weight: 600;")
-        change_row.addWidget(change_text)
-        change_row.addStretch(1)
-        change_button = AppButton("Change password", "secondary", "key", 16)
+        change_button = AppButton("Change password", "secondary")
         change_button.clicked.connect(self._change_password)
-        change_row.addWidget(change_button)
-        security.body.addLayout(change_row)
+        body_layout.addWidget(
+            _setting_row(
+                "Master password",
+                "Re-encrypt the vault with a new master password.",
+                change_button,
+            )
+        )
 
         self._password_status = QLabel("")
         self._password_status.setObjectName("SuccessText")
         self._password_status.hide()
-        security.add(self._password_status)
-        body_layout.addWidget(security)
+        body_layout.addWidget(self._password_status)
 
         # -------------------------------------------------------- appearance
-        appearance = Card(margins=(20, 18, 20, 18), spacing=12)
-        appearance_heading = QLabel("Appearance")
-        appearance_heading.setObjectName("Subheading")
-        appearance.add(appearance_heading)
+        body_layout.addSpacing(22)
+        body_layout.addWidget(self._section("Appearance"))
 
         self.theme = QComboBox()
-        self.theme.addItem("Dark", "dark")
+        self.theme.addItem("System", "system")
         self.theme.addItem("Light", "light")
+        self.theme.addItem("Dark", "dark")
         self._select_data(self.theme, settings.theme)
         self.theme.currentIndexChanged.connect(self._on_theme)
-        appearance.add(
+        body_layout.addWidget(
             _setting_row(
                 "Theme",
-                "Dark is designed for low light; light suits bright rooms.",
+                "Paper for bright rooms, Ink for low light.",
                 self.theme,
             )
         )
-        body_layout.addWidget(appearance)
 
         # ------------------------------------------------------------ backup
-        backup_card = Card(margins=(20, 18, 20, 18), spacing=12)
-        backup_heading = QLabel("Backup")
-        backup_heading.setObjectName("Subheading")
-        backup_card.add(backup_heading)
-        backup_note = QLabel(
-            "Backups stay encrypted with your master password and 2FA. Store the "
-            "file somewhere safe; importing replaces the current vault."
-        )
-        backup_note.setObjectName("Caption")
-        backup_note.setWordWrap(True)
-        backup_card.add(backup_note)
+        body_layout.addSpacing(22)
+        body_layout.addWidget(self._section("Backup"))
 
-        backup_buttons = QHBoxLayout()
-        backup_buttons.setSpacing(10)
-        export_button = AppButton("Export encrypted backup", "secondary", "download", 16)
+        backup_row = QWidget()
+        backup_layout = QHBoxLayout(backup_row)
+        backup_layout.setContentsMargins(0, 0, 0, 0)
+        backup_layout.setSpacing(8)
+        export_button = AppButton("Export", "secondary")
         export_button.clicked.connect(self.export_requested.emit)
-        import_button = AppButton("Import backup", "secondary", "upload", 16)
+        import_button = AppButton("Import", "secondary")
         import_button.clicked.connect(self._request_import)
-        backup_buttons.addWidget(export_button)
-        backup_buttons.addWidget(import_button)
-        backup_buttons.addStretch(1)
-        backup_card.body.addLayout(backup_buttons)
-        body_layout.addWidget(backup_card)
+        backup_layout.addWidget(export_button)
+        backup_layout.addWidget(import_button)
+        backup_layout.addStretch(1)
+        body_layout.addWidget(
+            _setting_row(
+                "Encrypted backup",
+                "Backups stay encrypted. Importing replaces the current vault.",
+                backup_row,
+            )
+        )
 
         # ------------------------------------------------------------- about
-        about = Card(margins=(20, 18, 20, 18), spacing=8)
-        about_heading = QLabel("About CipherBox")
-        about_heading.setObjectName("Subheading")
-        about.add(about_heading)
+        body_layout.addSpacing(22)
+        body_layout.addWidget(self._section("About"))
+
+        about = QWidget()
+        about_layout = QVBoxLayout(about)
+        about_layout.setContentsMargins(0, 10, 0, 0)
+        about_layout.setSpacing(4)
         version = QLabel(f"{APP_NAME} {APP_VERSION}")
-        version.setStyleSheet("font-weight: 600;")
-        about.add(version)
+        version.setFont(ui_font(13))
+        about_layout.addWidget(version)
         algorithms = QLabel(
-            "AES-256-GCM for data, Argon2id for key derivation, TOTP for the second "
-            "factor. Everything stays on this computer: no cloud, no telemetry."
+            "AES-256-GCM, Argon2id, TOTP. Everything stays on this computer."
         )
-        algorithms.setObjectName("Caption")
+        algorithms.setObjectName("Secondary")
         algorithms.setWordWrap(True)
-        about.add(algorithms)
+        about_layout.addWidget(algorithms)
         body_layout.addWidget(about)
         body_layout.addStretch(1)
 
@@ -289,6 +281,12 @@ class SettingsDialog(FramelessDialog):
         self.add_widget(scroll)
 
     # --------------------------------------------------------------- helpers
+    @staticmethod
+    def _section(title: str) -> QLabel:
+        label = CapsLabel(title)
+        label.setContentsMargins(0, 0, 0, 2)
+        return label
+
     @staticmethod
     def _select_data(combo: QComboBox, value: int | str) -> None:
         index = combo.findData(value)
@@ -320,9 +318,7 @@ class SettingsDialog(FramelessDialog):
     def _change_password(self) -> None:
         dialog = ChangeMasterPasswordDialog(self._vault, self)
         if dialog.exec() == QDialog.Accepted:
-            self._password_status.setText(
-                "Master password changed. All entries were re-encrypted."
-            )
+            self._password_status.setText("Master password changed. Entries re-encrypted.")
             self._password_status.show()
             self.password_changed.emit()
 

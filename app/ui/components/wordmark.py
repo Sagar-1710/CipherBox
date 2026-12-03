@@ -1,60 +1,59 @@
-"""The CipherBox wordmark, with the gradient on "Box"."""
+"""The CipherBox wordmark in the bundled serif face."""
 
 from __future__ import annotations
 
 from PySide6.QtCore import QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QLinearGradient, QPainter, QPainterPath
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter
 from PySide6.QtWidgets import QWidget
 
+from app.ui.theme import serif_font
 from app.ui.theme.colors import palette
 
 
 class Wordmark(QWidget):
-    def __init__(self, size: int = 16, parent=None) -> None:
+    """Single-colour serif wordmark, no gradient."""
+
+    def __init__(self, size: int = 18, parent=None, color: str | None = None) -> None:
         super().__init__(parent)
         self._size = size
-        self.setFixedHeight(int(size * 1.7))
+        self._color = color
+        self.setFixedHeight(int(size * 1.5))
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
+
+    def set_color(self, color: str | None) -> None:
+        """Pin the wordmark colour, or pass None to follow the theme."""
+        self._color = color
+        self.update()
 
     def set_size(self, size: int) -> None:
         self._size = size
-        self.setFixedHeight(int(size * 1.7))
+        self.setFixedHeight(int(size * 1.5))
         self.updateGeometry()
         self.update()
 
+    def _font(self) -> QFont:
+        font = serif_font(self._size)
+        font.setLetterSpacing(QFont.AbsoluteSpacing, -0.2)
+        return font
+
     def sizeHint(self) -> QSize:  # noqa: N802 - Qt naming
-        font = QFont(self.font())
-        font.setPixelSize(self._size)
-        font.setWeight(QFont.Bold)
-        metrics = QFontMetricsF(font)
+        metrics = QFontMetricsF(self._font())
         return QSize(
             int(metrics.horizontalAdvance("CipherBox")) + 4,
-            int(self._size * 1.7),
+            int(self._size * 1.5),
         )
 
     def paintEvent(self, event) -> None:  # noqa: N802 - Qt naming
-        active = palette()
-        font = QFont(self.font())
-        font.setPixelSize(self._size)
-        font.setWeight(QFont.Bold)
-        font.setLetterSpacing(QFont.AbsoluteSpacing, -0.3)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         painter.setRenderHint(QPainter.TextAntialiasing)
-        painter.setFont(font)
-        metrics = QFontMetricsF(font)
-        baseline = (self.height() + metrics.ascent() - metrics.descent()) / 2
-
-        painter.setPen(QColor(active.text))
-        painter.drawText(QRectF(0, 0, self.width(), self.height()), Qt.AlignLeft | Qt.AlignVCenter, "Cipher")
-
-        offset = metrics.horizontalAdvance("Cipher")
-        path = QPainterPath()
-        path.addText(offset, baseline, font, "Box")
-        gradient = QLinearGradient(offset, 0, self.width(), self.height())
-        gradient.setColorAt(0.0, QColor(active.accent))
-        gradient.setColorAt(1.0, QColor(active.accent_2))
-        painter.fillPath(path, gradient)
+        painter.setFont(self._font())
+        painter.setPen(QColor(self._color or palette().text))
+        painter.drawText(
+            QRectF(0, 0, self.width(), self.height()),
+            Qt.AlignLeft | Qt.AlignVCenter,
+            "CipherBox",
+        )
         painter.end()
 
     def refresh_theme(self) -> None:

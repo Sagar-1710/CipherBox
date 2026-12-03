@@ -1,4 +1,4 @@
-"""Frameless dialogs used for generator, settings and confirmations."""
+"""Frameless flat dialogs with a single faint shadow in the light theme."""
 
 from __future__ import annotations
 
@@ -17,11 +17,12 @@ from PySide6.QtWidgets import (
 )
 
 from app.ui.components.buttons import AppButton, IconButton
+from app.ui.components.typography import SerifLabel, Divider
 from app.ui.theme.colors import palette
 
 
 class _DialogHeader(QWidget):
-    """Draggable header row inside the dialog card."""
+    """Draggable header: serif title and a quiet close button."""
 
     def __init__(self, dialog: QDialog, title: str, parent=None) -> None:
         super().__init__(parent)
@@ -30,13 +31,12 @@ class _DialogHeader(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
 
-        label = QLabel(title)
-        label.setObjectName("Heading")
+        label = SerifLabel(title, 24)
         layout.addWidget(label)
         layout.addStretch(1)
 
-        close = IconButton("win-close", 16, palette().text_muted, "Close")
-        close.setFixedSize(30, 30)
+        close = IconButton("win-close", 15, palette().muted, "Close", object_name="CloseButton")
+        close.setFixedSize(28, 28)
         close.clicked.connect(dialog.reject)
         layout.addWidget(close)
 
@@ -49,7 +49,7 @@ class _DialogHeader(QWidget):
 
 
 class FramelessDialog(QDialog):
-    """Rounded, shadowed dialog without the native title bar."""
+    """Flat dialog without a native title bar."""
 
     def __init__(
         self,
@@ -64,44 +64,40 @@ class FramelessDialog(QDialog):
         self._close_on_outside_click = close_on_outside_click
         self._outside_filter_installed = False
         if close_on_outside_click:
-            # Windows disables the parent window of a modal dialog, so clicks
-            # on it never reach the event filter below. Stay non-modal and
-            # block with a nested event loop instead (see exec()).
+            # A modal dialog disables its parent, so clicks outside never
+            # arrive. Stay non-modal and block with a nested event loop.
             self.setModal(False)
             self.setWindowModality(Qt.NonModal)
         else:
             self.setModal(True)
 
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(24, 24, 24, 24)
+        outer.setContentsMargins(18, 18, 18, 18)
 
         self._card = QFrame()
-        self._card.setObjectName("DialogCard")
-        shadow = QGraphicsDropShadowEffect(self)
-        shadow.setBlurRadius(48)
-        shadow.setOffset(0, 16)
-        shadow.setColor(QColor(0, 0, 0, 150))
-        self._card.setGraphicsEffect(shadow)
+        self._card.setObjectName("DialogSurface")
+        if not palette().is_dark:
+            shadow = QGraphicsDropShadowEffect(self)
+            shadow.setBlurRadius(16)
+            shadow.setOffset(0, 2)
+            shadow.setColor(QColor(palette().shadow))
+            self._card.setGraphicsEffect(shadow)
         outer.addWidget(self._card)
 
         card_layout = QVBoxLayout(self._card)
         card_layout.setContentsMargins(26, 22, 26, 24)
-        card_layout.setSpacing(16)
+        card_layout.setSpacing(14)
         card_layout.addWidget(_DialogHeader(self, title))
+        card_layout.addWidget(Divider())
 
         self.content = QVBoxLayout()
-        self.content.setSpacing(14)
+        self.content.setSpacing(12)
         card_layout.addLayout(self.content)
 
-        self.setFixedWidth(width + 48)
+        self.setFixedWidth(width + 36)
 
     def exec(self) -> int:
-        """Show the dialog and block until it closes.
-
-        QDialog.exec() always applies application modality, which on Windows
-        disables the parent window: the very clicks these dialogs dismiss
-        themselves on. A nested event loop blocks the same way without it.
-        """
+        """Show the dialog and block until it closes."""
         if not self._close_on_outside_click:
             return super().exec()
         loop = QEventLoop(self)
@@ -137,13 +133,6 @@ class FramelessDialog(QDialog):
             self._outside_filter_installed = False
 
     def eventFilter(self, obj, event) -> bool:  # noqa: N802 - Qt naming
-        """Dismiss the dialog when the user presses outside its card.
-
-        The dialog is modal, so Qt would otherwise swallow those presses; the
-        application-wide filter sees them before modality filters them out.
-        Popups (combo boxes) are left alone so their menus keep working, and
-        so is a modal window opened on top of this one (a child confirmation).
-        """
         if (
             self._close_on_outside_click
             and self.isVisible()
@@ -190,14 +179,14 @@ def confirm(
     danger: bool = True,
 ) -> bool:
     """Show a modal confirmation dialog and return True when accepted."""
-    dialog = FramelessDialog(parent, title, width=440)
+    dialog = FramelessDialog(parent, title, width=420)
     label = QLabel(message)
     label.setObjectName("Muted")
     label.setWordWrap(True)
     dialog.add_widget(label)
 
     row = QHBoxLayout()
-    row.setSpacing(10)
+    row.setSpacing(8)
     row.addStretch(1)
     cancel = AppButton("Cancel", "ghost")
     accept = AppButton(confirm_text, "dangerSolid" if danger else "primary")
@@ -219,7 +208,7 @@ def prompt_text(
     confirm_text: str = "Create",
 ) -> str | None:
     """Ask for one line of text. Returns None when cancelled."""
-    dialog = FramelessDialog(parent, title, width=420)
+    dialog = FramelessDialog(parent, title, width=380)
     label = QLabel(message)
     label.setObjectName("Muted")
     label.setWordWrap(True)
@@ -227,11 +216,11 @@ def prompt_text(
 
     field = QLineEdit()
     field.setPlaceholderText(placeholder)
-    field.setMinimumHeight(44)
+    field.setMinimumHeight(38)
     dialog.add_widget(field)
 
     row = QHBoxLayout()
-    row.setSpacing(10)
+    row.setSpacing(8)
     row.addStretch(1)
     cancel = AppButton("Cancel", "ghost")
     accept = AppButton(confirm_text, "primary")

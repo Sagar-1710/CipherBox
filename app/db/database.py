@@ -53,7 +53,10 @@ class Database:
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._connection = sqlite3.connect(str(self.path))
+        # The unlock screen runs Argon2 and the read that follows on a worker
+        # thread so the window keeps painting; one thread touches the vault at
+        # a time and the UI is disabled while that happens.
+        self._connection = sqlite3.connect(str(self.path), check_same_thread=False)
         self._connection.row_factory = sqlite3.Row
         # Autocommit single writes; explicit transactions are used for
         # multi-step operations such as re-keying the vault.
