@@ -17,13 +17,13 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QDesktopServices, QFont
 from PySide6.QtWidgets import (
+    QBoxLayout,
     QButtonGroup,
     QDialog,
     QFrame,
     QGraphicsOpacityEffect,
     QHBoxLayout,
     QLabel,
-    QPushButton,
     QScrollArea,
     QSizePolicy,
     QStackedWidget,
@@ -40,9 +40,10 @@ from app.ui.components.aurora import apply_shadow
 from app.ui.components.avatar import AvatarTile, color_for
 from app.ui.components.buttons import AppButton, IconButton
 from app.ui.components.cards import Card, Chip
-from app.ui.components.chips import CountPill, FilterChip
+from app.ui.components.chips import CountPill, FilterChip, FilterPillLabel
 from app.ui.components.dialogs import confirm
 from app.ui.components.drawer import Drawer
+from app.ui.components.elided import ElidedLabel
 from app.ui.components.empty_state import EmptyState
 from app.ui.components.entry_row import EntryCard
 from app.ui.components.inputs import SearchField, StrengthMeter
@@ -144,9 +145,10 @@ class VaultScreen(QWidget):
 
         brand = QHBoxLayout()
         brand.setSpacing(10)
+        self._brand_row = brand
         self._logo = QLabel()
         self._logo.setPixmap(icons.logo_pixmap(28))
-        brand.addWidget(self._logo)
+        brand.addWidget(self._logo, alignment=Qt.AlignHCenter)
         self._wordmark = Wordmark(18)
         brand.addWidget(self._wordmark)
         brand.addStretch(1)
@@ -155,7 +157,7 @@ class VaultScreen(QWidget):
         )
         self._collapse_button.setFixedSize(28, 28)
         self._collapse_button.clicked.connect(self._toggle_sidebar)
-        brand.addWidget(self._collapse_button)
+        brand.addWidget(self._collapse_button, alignment=Qt.AlignHCenter)
         layout.addLayout(brand)
         layout.addSpacing(18)
 
@@ -168,9 +170,7 @@ class VaultScreen(QWidget):
         self._favorites_item.clicked.connect(lambda: self._set_mode("favorites"))
         self._recent_item = self._nav_item("Recently used", "clock")
         self._recent_item.clicked.connect(lambda: self._set_mode("recent"))
-        self._report_item = self._nav_item(
-            "Security report", "shield-check", checkable=False
-        )
+        self._report_item = self._nav_item("Security report", "shield-check")
         self._report_item.clicked.connect(self._open_security_report)
         for item in (
             self._all_item,
@@ -229,10 +229,8 @@ class VaultScreen(QWidget):
         layout.addWidget(self._user_card)
         layout.addSpacing(8)
 
-        self._settings_item = self._nav_item(
-            "Settings", "settings", checkable=False
-        )
-        self._settings_item.clicked.connect(self.settings_requested.emit)
+        self._settings_item = self._nav_item("Settings", "settings")
+        self._settings_item.clicked.connect(self._open_settings_tab)
         layout.addWidget(self._settings_item)
 
         self._lock_button = AppButton("Lock vault", "outline", "lock", 16)
@@ -307,17 +305,31 @@ class VaultScreen(QWidget):
             self._set_sidebar_collapsed(False, animate=False)
 
     def _apply_compact(self, compact: bool) -> None:
+        # The rail is 72 px wide with 14 px margins, so a horizontal brand row
+        # cannot fit the 28 px logo next to the 28 px collapse button: it is
+        # stacked below the logo instead of squeezing the logo out of shape.
+        self._brand_row.setDirection(
+            QBoxLayout.TopToBottom if compact else QBoxLayout.LeftToRight
+        )
+        self._brand_row.setSpacing(6 if compact else 10)
         self._wordmark.setVisible(not compact)
         self._categories_caption.setVisible(not compact)
         self._add_category_button.setVisible(not compact)
         self._user_name.setVisible(not compact)
         self._user_status.setVisible(not compact)
+        self._user_card.layout().setContentsMargins(
+            5 if compact else 10, 8, 5 if compact else 10, 8
+        )
         for item in self._nav_items:
             item.set_compact(compact)
         for item in self._category_items.values():
             item.set_compact(compact)
         self._lock_button.setText("" if compact else "Lock vault")
         self._lock_button.setToolTip("Lock vault" if compact else "")
+
+    def sync_nav_state(self) -> None:
+        """Restore the active highlight after a dialog-driven tab closes."""
+        self._sync_nav_state()
 
     def _sync_nav_state(self) -> None:
         self._all_item.setChecked(self._mode == "all" and self._category is None)
@@ -433,22 +445,27 @@ class VaultScreen(QWidget):
 
         identity = QVBoxLayout()
         identity.setSpacing(7)
-        self._name = QLabel("")
+        self._name = ElidedLabel("")
         self._name.setObjectName("Title")
-        self._name.setTextFormat(Qt.PlainText)
         self._name.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self._name.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         identity.addWidget(self._name)
 
         chip_row = QHBoxLayout()
         chip_row.setSpacing(8)
-        self._url_button = QPushButton("")
-        self._url_button.setProperty("kind", "filter")
-        self._url_button.setCursor(Qt.PointingHandCursor)
+        self._url_button = FilterPillLabel("")
+        # Ignored width lets a long address shrink and elide instead of
+        # pushing the whole detail column past the window edge.
+        self._url_button.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
         self._url_button.clicked.connect(self._open_url)
         self._url_button.hide()
-        chip_row.addWidget(self._url_button)
+        chip_row.addWidget(self._url_button, 3)
         self._category_chip = Chip("")
+        # Fixed keeps the chip hugging its label instead of growing into a bar.
+        self._category_chip.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         chip_row.addWidget(self._category_chip)
+        # The row must be able to grow so the title above it is not capped at
+        # the width of the two chips.
         chip_row.addStretch(1)
         identity.addLayout(chip_row)
         header.addLayout(identity, 1)
@@ -501,8 +518,7 @@ class VaultScreen(QWidget):
         )
 
         # Notes
-        self._notes_value = self._value_label(muted=True)
-        self._notes_value.setWordWrap(True)
+        self._notes_value = self._value_label(muted=True, wrap=True)
         layout.addWidget(self._field_card("NOTES", self._notes_value, []))
 
         # TOTP
@@ -591,12 +607,18 @@ class VaultScreen(QWidget):
         row.addWidget(text)
         return widget
 
-    def _value_label(self, mono: bool = False, size: int = 14, muted: bool = False) -> QLabel:
-        label = QLabel("")
+    def _value_label(
+        self, mono: bool = False, size: int = 14, muted: bool = False, wrap: bool = False
+    ) -> QLabel:
+        # Values elide with an ellipsis instead of being chopped mid-glyph at
+        # the card edge; notes wrap because they are multi-line.
+        label: QLabel = QLabel("") if wrap else ElidedLabel("")
         label.setObjectName("Muted" if muted else "Body")
         label.setTextFormat(Qt.PlainText)
         label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        if wrap:
+            label.setWordWrap(True)
         if mono:
             font = QFont(["Cascadia Mono", "Consolas", "Courier New"])
             font.setPixelSize(size)
@@ -772,7 +794,14 @@ class VaultScreen(QWidget):
             title = self._category
         else:
             title = "All items"
-        self._list_title.setText(title)
+        self._list_title.setToolTip(title)
+        # The heading shares its row with the count pill and the New button, so
+        # long category names are elided to the space that is actually left.
+        header_width = self._list_title.parentWidget().width()
+        title_budget = max(80, header_width - 24 - 18 - 34 - 96 - 30)
+        self._list_title.setText(
+            self._list_title.fontMetrics().elidedText(title, Qt.ElideRight, title_budget)
+        )
 
         if entries:
             self._list_stack.setCurrentIndex(0)
@@ -857,7 +886,11 @@ class VaultScreen(QWidget):
         self._avatar.set_text(entry.initial)
         self._name.setText(entry.site)
         self._username_value.setText(entry.username or "No username saved")
-        self._category_chip.setText(entry.category)
+        category = entry.category
+        self._category_chip.setText(
+            category if len(category) <= 18 else category[:17].rstrip() + "\u2026"
+        )
+        self._category_chip.setToolTip(category)
         self._notes_value.setText(entry.notes or "No notes added.")
         self._meta_label.setText(
             f"Created {_format_timestamp(entry.created_at)}"
@@ -865,7 +898,12 @@ class VaultScreen(QWidget):
         )
 
         if entry.url:
-            self._url_button.setText(entry.url.replace("https://", "").replace("http://", "").rstrip("/"))
+            display = entry.url.replace("https://", "").replace("http://", "").rstrip("/")
+            self._url_button.set_full_text(display)
+            # Hug the text, but never ask for more room than the row has.
+            text_width = self._url_button.fontMetrics().horizontalAdvance(display)
+            self._url_button.setMaximumWidth(max(60, min(320, text_width + 28)))
+            self._url_button.setToolTip(entry.url)
             self._url_button.show()
         else:
             self._url_button.hide()
@@ -882,6 +920,8 @@ class VaultScreen(QWidget):
         self._password_value.setText(
             entry.password if self._password_visible else "\u2022" * 12
         )
+        # Never expose the secret through an elided-label tooltip.
+        self._password_value.setToolTip("")
         self._eye_button.set_icon_name("eye-off" if self._password_visible else "eye")
         self._eye_button.setToolTip(
             "Hide password" if self._password_visible else "Show password"
@@ -1011,8 +1051,14 @@ class VaultScreen(QWidget):
     def _open_security_report(self) -> None:
         from app.ui.screens.security_report import SecurityReportDialog
 
+        self._report_item.setChecked(True)
         dialog = SecurityReportDialog(self._vault, self.window())
         dialog.exec()
+        self._sync_nav_state()
+
+    def _open_settings_tab(self) -> None:
+        self._settings_item.setChecked(True)
+        self.settings_requested.emit()
 
     def _toggle_favorite(self) -> None:
         if self._selected_id is None:

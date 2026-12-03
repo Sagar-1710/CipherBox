@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from app.core.generator import strength_for
@@ -56,7 +55,9 @@ class SecurityReportDialog(FramelessDialog):
     """Reads the unlocked entries and scores their password hygiene."""
 
     def __init__(self, vault: VaultService, parent=None) -> None:
-        super().__init__(parent, "Security report", width=620)
+        super().__init__(
+            parent, "Security report", width=620, close_on_outside_click=True
+        )
         entries = vault.entries()
         passwords = [entry for entry in entries if entry.password]
         weak = [entry for entry in passwords if strength_for(entry.password)[0] <= 1]
@@ -153,8 +154,4 @@ class SecurityReportDialog(FramelessDialog):
         foot.setObjectName("Faint")
         foot.setWordWrap(True)
         self.add_widget(foot)
-
-        close = AppButton("Close", "secondary")
-        close.clicked.connect(self.accept)
-        self.content.addWidget(close, alignment=Qt.AlignRight)
 

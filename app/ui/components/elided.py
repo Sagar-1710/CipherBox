@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, Qt
+from PySide6.QtCore import QEvent, QSize, Qt
 from PySide6.QtWidgets import QLabel
 
 
@@ -20,6 +20,13 @@ class ElidedLabel(QLabel):
 
     def full_text(self) -> str:
         return self._full_text
+
+    def sizeHint(self) -> QSize:  # noqa: N802 - Qt naming
+        # Hint the full text, not the elided one: a hint that shrinks with the
+        # elision caps the width a layout can hand back, leaving "Gi..." stuck.
+        hint = super().sizeHint()
+        width = self.fontMetrics().horizontalAdvance(self._full_text) + 2
+        return QSize(max(width, hint.width()), hint.height())
 
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt naming
         super().resizeEvent(event)

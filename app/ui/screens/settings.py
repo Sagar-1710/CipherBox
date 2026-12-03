@@ -136,7 +136,9 @@ class SettingsDialog(FramelessDialog):
     password_changed = Signal()
 
     def __init__(self, vault: VaultService, settings: VaultSettings, parent=None) -> None:
-        super().__init__(parent, "Settings", width=640)
+        super().__init__(
+            parent, "Settings", width=640, close_on_outside_click=True
+        )
         self._vault = vault
         self._settings = settings
 

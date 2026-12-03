@@ -1,6 +1,7 @@
 """Tests for clipboard auto-clear ownership detection."""
 
 import os
+import ctypes
 
 import pytest
 
@@ -38,7 +39,44 @@ def qapp():
 def fake_clipboard(monkeypatch):
     fake = FakeClipboard()
     monkeypatch.setattr(clipboard_module, "_get_clipboard", lambda: fake)
+    # Keep tests off the real Windows clipboard.
+    monkeypatch.setattr(clipboard_module, "_native_copy", lambda text: False)
+    monkeypatch.setattr(clipboard_module, "_native_clear", lambda: False)
     return fake
+
+
+class FakeKernel32:
+    def __init__(self) -> None:
+        self._buffers = []
+
+    def GlobalAlloc(self, flags, size):  # noqa: N802 - Win32 naming
+        buffer = ctypes.create_string_buffer(size)
+        self._buffers.append(buffer)
+        return ctypes.addressof(buffer)
+
+    def GlobalLock(self, handle):  # noqa: N802 - Win32 naming
+        return handle
+
+    def GlobalUnlock(self, handle):  # noqa: N802 - Win32 naming
+        return 1
+
+    def GlobalFree(self, handle):  # noqa: N802 - Win32 naming
+        return None
+
+
+class FakeUser32:
+    def __init__(self) -> None:
+        self.names: dict[int, str] = {}
+        self.written: dict[int, bytes] = {}
+
+    def RegisterClipboardFormatW(self, name):  # noqa: N802 - Win32 naming
+        fmt = 50000 + len(self.names)
+        self.names[fmt] = name
+        return fmt
+
+    def SetClipboardData(self, fmt, handle):  # noqa: N802 - Win32 naming
+        self.written[fmt] = ctypes.string_at(handle, 4)
+        return handle
 
 
 def test_clears_when_sequence_number_is_unchanged(qapp, fake_clipboard, monkeypatch):
@@ -93,3 +131,40 @@ def test_clear_now_emits_cleared_signal(qapp, fake_clipboard, monkeypatch):
     service.clear_now()
     assert fake_clipboard.text() == ""
     assert emitted == [True]
+
+
+def test_native_copy_is_used_when_available(qapp, fake_clipboard, monkeypatch):
+    copied = []
+    monkeypatch.setattr(
+        clipboard_module, "_native_copy", lambda text: copied.append(text) or True
+    )
+    service = ClipboardService(20)
+    service.copy_secret("secret-value")
+    assert copied == ["secret-value"]
+    assert fake_clipboard.value == ""
+
+
+def test_native_clear_is_used_when_available(qapp, fake_clipboard, monkeypatch):
+    def native_copy(text):
+        fake_clipboard.setText(text)
+        return True
+
+    cleared = []
+    monkeypatch.setattr(clipboard_module, "_native_copy", native_copy)
+    monkeypatch.setattr(clipboard_module, "_native_clear", lambda: cleared.append(True) or True)
+    service = ClipboardService(20)
+    service.copy_secret("secret-value")
+    emitted = []
+    service.cleared.connect(lambda: emitted.append(True))
+    service.clear_now()
+    assert cleared == [True]
+    assert emitted == [True]
+    assert fake_clipboard.clear_calls == 0
+
+
+def test_history_formats_are_written_as_zero():
+    user32, kernel32 = FakeUser32(), FakeKernel32()
+    clipboard_module._mark_private(user32, kernel32)
+    payloads = {user32.names[fmt]: data for fmt, data in user32.written.items()}
+    assert set(payloads) == set(clipboard_module._HISTORY_FORMATS)
+    assert all(data == b"\x00\x00\x00\x00" for data in payloads.values())

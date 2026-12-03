@@ -1,7 +1,8 @@
-"""Single source of truth for the "Emerald Noir" design system.
+"""Design tokens for the "Paper & Clay" interface.
 
-Every colour, radius and spacing value used by widgets or the stylesheet is
-declared here. Widgets must read the active palette, never hard-code a colour.
+Two colour sets with identical keys, one shape scale and one type scale.
+Widgets and the stylesheet read these values; no other module declares a hex
+colour.
 """
 
 from __future__ import annotations
@@ -15,109 +16,89 @@ class ColorSet:
 
     name: str
     bg: str
-    bg_from: str
-    bg_to: str
-    surface: str
-    card: str
-    card_hover: str
-    elevated: str
-    border: str
-    border_strong: str
+    sidebar: str
+    panel: str
+    detail: str
+    hairline: str
+    hairline_strong: str
+    hover: str
+    selected: str
+    text: str
+    secondary: str
+    muted: str
     accent: str
     accent_hover: str
-    accent_2: str
-    accent_text: str
+    accent_pressed: str
+    on_accent: str
     accent_soft: str
-    glow: str
     success: str
-    success_soft: str
     warning: str
-    warning_soft: str
     danger: str
     danger_soft: str
-    info: str
-    info_soft: str
-    text: str
-    text_muted: str
-    text_faint: str
-    text_on_accent: str
+    shadow: str
 
 
-DARK_COLORS = ColorSet(
-    name="dark",
-    bg="#0B0D0C",
-    bg_from="#101312",
-    bg_to="#0B0D0C",
-    surface="#111413",
-    card="#161A18",
-    card_hover="#1C211E",
-    elevated="#222825",
-    border="#232927",
-    border_strong="#323A36",
-    accent="#34D399",
-    accent_hover="#5EEAB0",
-    accent_2="#BEF264",
-    accent_text="#34D399",
-    accent_soft="#1A3027",
-    glow="#34D399",
-    success="#4ADE80",
-    success_soft="#12301F",
-    warning="#FBBF24",
-    warning_soft="#33290F",
-    danger="#F87171",
-    danger_soft="#331C1C",
-    info="#D6D3D1",
-    info_soft="#2A2725",
-    text="#F2F5F3",
-    text_muted="#9AA7A0",
-    # Slightly lighter than the source muted value so 12 px captions keep AA.
-    text_faint="#7C8A82",
-    text_on_accent="#06130D",
-)
-
-LIGHT_COLORS = ColorSet(
+PAPER = ColorSet(
     name="light",
-    bg="#F5F7F4",
-    bg_from="#F5F7F4",
-    bg_to="#ECF0EA",
-    surface="#FFFFFF",
-    card="#FFFFFF",
-    card_hover="#F3F7F2",
-    elevated="#FFFFFF",
-    border="#E4E9E2",
-    border_strong="#CFD8CD",
-    accent="#059669",
-    accent_hover="#047857",
-    accent_2="#65A30D",
-    accent_text="#047857",
-    accent_soft="#E7F5EF",
-    glow="#059669",
-    success="#16A34A",
-    success_soft="#E7F6EC",
-    warning="#D97706",
-    warning_soft="#FDF0E3",
-    danger="#DC2626",
-    danger_soft="#FDECEC",
-    info="#57534E",
-    info_soft="#EFECE9",
-    text="#101714",
-    text_muted="#4B5A52",
-    text_faint="#63726A",
-    text_on_accent="#FFFFFF",
+    bg="#F5F2EC",
+    sidebar="#EFEBE3",
+    panel="#F5F2EC",
+    detail="#FBF9F5",
+    hairline="#E2DCD0",
+    hairline_strong="#CFC7B8",
+    hover="#EDE8DE",
+    selected="#E9E3D6",
+    text="#1E1A16",
+    secondary="#5F584D",
+    muted="#8A8072",
+    accent="#B4532A",
+    accent_hover="#9A4422",
+    accent_pressed="#8A3A1B",
+    on_accent="#FFF8F0",
+    accent_soft="#F4E8E1",
+    success="#5E7F3E",
+    warning="#94620F",
+    danger="#B42318",
+    danger_soft="#F7E4E2",
+    shadow="#0F1E1A16",
 )
 
-COLOR_SETS: dict[str, ColorSet] = {"dark": DARK_COLORS, "light": LIGHT_COLORS}
+INK = ColorSet(
+    name="dark",
+    bg="#151311",
+    sidebar="#121010",
+    panel="#171513",
+    detail="#1B1816",
+    hairline="#2A2622",
+    hairline_strong="#3A352F",
+    hover="#201D1A",
+    selected="#252120",
+    text="#ECE5D8",
+    secondary="#B3A99A",
+    muted="#8A8175",
+    accent="#E2875A",
+    accent_hover="#EE9A70",
+    accent_pressed="#D9774A",
+    on_accent="#1A0F08",
+    accent_soft="#33251E",
+    success="#9DB36B",
+    warning="#E0B04A",
+    danger="#E5675A",
+    danger_soft="#33201D",
+    shadow="#00000000",
+)
 
-# Shape, spacing and type scale. The 8 px grid keeps every screen aligned.
+COLOR_SETS: dict[str, ColorSet] = {"light": PAPER, "dark": INK}
+
+# Shape. Rows and buttons 6 px, inputs and dialogs 8 px, nothing larger.
 RADIUS = {
-    "card": 16,
-    "button": 12,
-    "input": 12,
-    "chip": 999,
-    "window": 18,
-    "small": 8,
+    "row": 6,
+    "button": 6,
+    "input": 8,
+    "dialog": 8,
 }
 
+# 4 px spacing grid.
 SPACING = {
     "xxs": 4,
     "xs": 8,
@@ -129,47 +110,58 @@ SPACING = {
 }
 
 TYPE = {
+    "display": 30,
     "title": 26,
-    "heading": 18,
-    "subheading": 15,
+    "entry": 32,
     "body": 14,
-    "caption": 12,
+    "value": 15,
     "label": 11,
+    "mono": 14,
 }
 
 WINDOW = {
     "default_width": 1200,
     "default_height": 760,
-    "min_width": 960,
-    "min_height": 600,
-    "sidebar": 260,
-    "sidebar_rail": 72,
-    "list": 400,
-    "drawer": 480,
+    "min_width": 980,
+    "min_height": 620,
+    "sidebar": 232,
+    "sidebar_rail": 68,
+    "list": 340,
+    "detail_max": 560,
+    "drawer": 440,
     "title_bar": 40,
 }
 
 MOTION = {
-    "fast": 150,
-    "normal": 180,
-    "slow": 220,
+    "fast": 120,
+    "normal": 140,
+    "panel": 160,
+    "slide": 8,
 }
 
-# Avatar and category colours. Every value is green, warm or neutral: no blue.
-AVATAR_COLORS = [
-    "#34D399",  # emerald
-    "#A3E635",  # lime
-    "#FBBF24",  # amber
-    "#FB923C",  # orange
-    "#F87171",  # coral
-    "#FB7185",  # rose
-    "#D8A7B1",  # mauve
-    "#D6C7A1",  # sand
-    "#9DB8A0",  # sage
-]
+# Earthy monogram palette. No blue, cyan, violet or bright green.
+MONOGRAM_COLORS = (
+    "#B4532A",  # clay
+    "#B7791F",  # ochre
+    "#8C3B2E",  # brick
+    "#7A6A58",  # taupe
+    "#9B6B7A",  # dusty rose
+    "#6B7F3A",  # olive
+)
 
-# Strength meter segments: weak, fair, good, excellent.
-STRENGTH_COLORS = ("#F87171", "#FBBF24", "#A3E635", "#34D399")
+# Strength levels map to palette roles so both themes stay in range.
+STRENGTH_ROLES = ("danger", "warning", "success", "success")
 
-# Ink used by QR codes on their white tile. Deliberately theme independent.
-QR_INK = "#0B0D0C"
+# QR codes stay dark ink on white in both themes.
+QR_INK = "#1E1A16"
+QR_PAPER = "#FFFFFF"
+
+FONT_FILES = (
+    "Newsreader.ttf",
+    "Inter.ttf",
+    "JetBrainsMono.ttf",
+)
+
+SERIF_STACK = ("Newsreader", "Georgia", "Times New Roman", "serif")
+UI_STACK = ("Inter", "Segoe UI Variable Text", "Segoe UI", "Arial", "sans-serif")
+MONO_STACK = ("JetBrains Mono", "Cascadia Mono", "Consolas", "Courier New", "monospace")

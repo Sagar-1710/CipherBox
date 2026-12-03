@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="216" height="48" viewBox="0 0 216 48">
+  <g transform="translate(4 8)">
+    <path fill-rule="evenodd" fill="#E2875A" d="M9 3h14a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6V9a6 6 0 0 1 6-6ZM16 10.2a3.4 3.4 0 0 0-2 6.2V21h4v-4.6a3.4 3.4 0 0 0-2-6.2Z" transform="scale(1)"/>
+  </g>
+  <text x="46" y="33" font-family="Newsreader, Georgia, serif" font-size="27" fill="#ECE5D8" letter-spacing="-0.3">CipherBox</text>
+</svg>

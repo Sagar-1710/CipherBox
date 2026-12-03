@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, QEventLoop, QPoint, QRect, Qt
 from PySide6.QtGui import QColor, QGuiApplication
 from PySide6.QtWidgets import (
+    QApplication,
     QDialog,
     QFrame,
     QGraphicsDropShadowEffect,
@@ -50,11 +51,26 @@ class _DialogHeader(QWidget):
 class FramelessDialog(QDialog):
     """Rounded, shadowed dialog without the native title bar."""
 
-    def __init__(self, parent=None, title: str = "", width: int = 520) -> None:
+    def __init__(
+        self,
+        parent=None,
+        title: str = "",
+        width: int = 520,
+        close_on_outside_click: bool = False,
+    ) -> None:
         super().__init__(parent)
         self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setModal(True)
+        self._close_on_outside_click = close_on_outside_click
+        self._outside_filter_installed = False
+        if close_on_outside_click:
+            # Windows disables the parent window of a modal dialog, so clicks
+            # on it never reach the event filter below. Stay non-modal and
+            # block with a nested event loop instead (see exec()).
+            self.setModal(False)
+            self.setWindowModality(Qt.NonModal)
+        else:
+            self.setModal(True)
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(24, 24, 24, 24)
@@ -79,6 +95,21 @@ class FramelessDialog(QDialog):
 
         self.setFixedWidth(width + 48)
 
+    def exec(self) -> int:
+        """Show the dialog and block until it closes.
+
+        QDialog.exec() always applies application modality, which on Windows
+        disables the parent window: the very clicks these dialogs dismiss
+        themselves on. A nested event loop blocks the same way without it.
+        """
+        if not self._close_on_outside_click:
+            return super().exec()
+        loop = QEventLoop(self)
+        self.finished.connect(loop.quit)
+        self.show()
+        loop.exec()
+        return self.result()
+
     def add_widget(self, widget: QWidget) -> None:
         self.content.addWidget(widget)
 
@@ -90,8 +121,51 @@ class FramelessDialog(QDialog):
         self.content.addWidget(banner)
         return banner
 
+    # ------------------------------------------------- click-outside closing
+    def _card_rect_global(self) -> QRect:
+        return QRect(self._card.mapToGlobal(QPoint(0, 0)), self._card.size())
+
+    def _watch_outside_clicks(self, watch: bool) -> None:
+        app = QApplication.instance()
+        if app is None:
+            return
+        if watch and not self._outside_filter_installed:
+            app.installEventFilter(self)
+            self._outside_filter_installed = True
+        elif not watch and self._outside_filter_installed:
+            app.removeEventFilter(self)
+            self._outside_filter_installed = False
+
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802 - Qt naming
+        """Dismiss the dialog when the user presses outside its card.
+
+        The dialog is modal, so Qt would otherwise swallow those presses; the
+        application-wide filter sees them before modality filters them out.
+        Popups (combo boxes) are left alone so their menus keep working, and
+        so is a modal window opened on top of this one (a child confirmation).
+        """
+        if (
+            self._close_on_outside_click
+            and self.isVisible()
+            and event.type() == QEvent.MouseButtonPress
+            and hasattr(event, "globalPosition")
+        ):
+            modal = QApplication.activeModalWidget()
+            if QApplication.activePopupWidget() is None and modal in (None, self):
+                position = event.globalPosition().toPoint()
+                if not self._card_rect_global().contains(position):
+                    self.reject()
+                    return True
+        return super().eventFilter(obj, event)
+
+    def hideEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        self._watch_outside_clicks(False)
+        super().hideEvent(event)
+
     def showEvent(self, event) -> None:  # noqa: N802 - Qt naming
         super().showEvent(event)
+        if self._close_on_outside_click:
+            self._watch_outside_clicks(True)
         parent = self.parentWidget()
         screen = QGuiApplication.screenAt(self.pos()) or QGuiApplication.primaryScreen()
         if screen is None:

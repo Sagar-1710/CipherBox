@@ -57,6 +57,11 @@ Copied usernames and passwords are removed from the clipboard after 20 seconds
 by default (configurable). CipherBox only clears the clipboard if it still
 contains the value it copied, so your other clipboard content is not touched.
 
+Copies are also marked as private for Windows, so they are not added to the
+Win+V clipboard history or synced to your other devices. Items copied before
+this protection existed can still be listed in Win+V: open Win+V and choose
+**Clear all** to remove them.
+
 ## Password generator
 
 - Drag the length slider (8 to 64).

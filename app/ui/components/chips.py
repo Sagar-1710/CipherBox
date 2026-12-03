@@ -19,6 +19,32 @@ class FilterChip(QPushButton):
         self.setCursor(Qt.PointingHandCursor)
 
 
+class FilterPillLabel(QPushButton):
+    """Pill chip whose label elides instead of being cropped by its width."""
+
+    def __init__(self, text: str = "", parent=None) -> None:
+        super().__init__(text, parent)
+        self._full_text = text
+        self.setProperty("kind", "filter")
+        self.setCursor(Qt.PointingHandCursor)
+
+    def set_full_text(self, text: str) -> None:
+        self._full_text = text or ""
+        self._apply_elide()
+
+    def full_text(self) -> str:
+        return self._full_text
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        super().resizeEvent(event)
+        self._apply_elide()
+
+    def _apply_elide(self) -> None:
+        width = max(0, self.width() - 26)
+        elided = self.fontMetrics().elidedText(self._full_text, Qt.ElideRight, width)
+        super().setText(elided)
+
+
 class CountPill(QLabel):
     def __init__(self, text: str = "", parent=None) -> None:
         super().__init__(text, parent)

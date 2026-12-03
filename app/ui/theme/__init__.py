@@ -1,10 +1,14 @@
-"""Theme application: palette, global font, stylesheet and icon recolouring."""
+"""Theme application: bundled fonts, palette, stylesheet and icon tinting."""
 
 from __future__ import annotations
 
-from PySide6.QtGui import QFont
+import sys
+from pathlib import Path
+
+from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import QApplication
 
+from app.resources import resource_path
 from app.ui.theme.colors import (
     DARK,
     LIGHT,
@@ -14,23 +18,53 @@ from app.ui.theme.colors import (
     set_theme,
 )
 from app.ui.theme.stylesheet import make_stylesheet
+from app.ui.theme.tokens import MONO_STACK, SERIF_STACK, TYPE, UI_STACK
 
-FONT_FAMILIES = ["Inter", "Segoe UI Variable", "Segoe UI", "Arial"]
+_loaded = False
 
 
-def app_font() -> QFont:
-    """Inter when installed, otherwise the Windows 11 system font."""
+def load_fonts() -> None:
+    """Register the bundled OFL fonts once per process."""
+    global _loaded
+    if _loaded:
+        return
+    folder = resource_path("assets", "fonts")
+    for name in ("Newsreader.ttf", "Inter.ttf", "JetBrainsMono.ttf"):
+        path: Path = folder / name
+        if path.exists():
+            QFontDatabase.addApplicationFont(str(path))
+    _loaded = True
+
+
+def _font(stack: tuple[str, ...], size: int, weight: QFont.Weight = QFont.Normal) -> QFont:
     font = QFont()
-    font.setFamilies(FONT_FAMILIES)
-    font.setPixelSize(14)
-    # Grayscale antialiasing keeps text free of ClearType colour fringes,
-    # which would otherwise introduce blue pixels into screenshots.
+    font.setFamilies(list(stack))
+    font.setPixelSize(size)
+    font.setWeight(weight)
+    # Grayscale antialiasing keeps screenshots free of colour fringes.
     font.setStyleStrategy(QFont.PreferAntialias | QFont.NoSubpixelAntialias)
     return font
 
 
+def ui_font(size: int = TYPE["body"], weight: QFont.Weight = QFont.Normal) -> QFont:
+    return _font(UI_STACK, size, weight)
+
+
+def serif_font(size: int = TYPE["title"], weight: QFont.Weight = QFont.Normal) -> QFont:
+    return _font(SERIF_STACK, size, weight)
+
+
+def mono_font(size: int = TYPE["mono"], weight: QFont.Weight = QFont.Normal) -> QFont:
+    return _font(MONO_STACK, size, weight)
+
+
+def app_font() -> QFont:
+    return ui_font(TYPE["body"])
+
+
 def apply_theme(app: QApplication, name: str) -> Palette:
     """Switch theme and repaint every widget, including recoloured icons."""
+    load_fonts()
     active = set_theme(name)
     app.setFont(app_font())
     app.setStyleSheet(make_stylesheet(active))
@@ -50,7 +84,11 @@ __all__ = [
     "apply_theme",
     "app_font",
     "get_palette",
+    "load_fonts",
     "make_stylesheet",
+    "mono_font",
     "palette",
+    "serif_font",
     "set_theme",
+    "ui_font",
 ]

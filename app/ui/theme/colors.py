@@ -1,4 +1,4 @@
-"""Active palette derived from the "Emerald Noir" design tokens."""
+"""The active palette, derived from the Paper & Clay tokens."""
 
 from __future__ import annotations
 
@@ -13,50 +13,42 @@ class Palette:
 
     name: str
     bg: str
-    bg_from: str
-    bg_to: str
-    surface: str
-    card: str
-    card_hover: str
-    elevated: str
-    border: str
-    border_strong: str
+    sidebar: str
+    panel: str
+    detail: str
+    hairline: str
+    hairline_strong: str
+    hover: str
+    selected: str
+    text: str
+    secondary: str
+    muted: str
     accent: str
     accent_hover: str
-    accent_2: str
-    accent_text: str
+    accent_pressed: str
+    on_accent: str
     accent_soft: str
-    glow: str
     success: str
-    success_soft: str
     warning: str
-    warning_soft: str
     danger: str
     danger_soft: str
-    info: str
-    info_soft: str
-    text: str
-    text_muted: str
-    text_faint: str
-    text_on_accent: str
+    shadow: str
+
+    @property
+    def is_dark(self) -> bool:
+        return self.name == "dark"
 
     def tokens(self) -> dict[str, str]:
-        """Map token names used in styles.qss to colour values."""
-        tokens = {
-            f"%{field.name.upper()}%": getattr(self, field.name)
+        """Map token placeholders used in styles.qss to colour values."""
+        values = {
+            f"%{field.name.upper()}%": str(getattr(self, field.name))
             for field in fields(self)
             if field.name != "name"
         }
-        # Short aliases used throughout the stylesheet.
-        tokens["%MUTED%"] = self.text_muted
-        tokens["%FAINT%"] = self.text_faint
-        tokens["%HOVER%"] = self.card_hover
-        tokens["%CARD_HOVER%"] = self.card_hover
-        tokens["%BORDER_STRONG%"] = self.border_strong
-        tokens["%ACCENT_2%"] = self.accent_2
-        tokens["%ACCENT_TEXT%"] = self.accent_text
-        tokens["%ON_ACCENT%"] = self.text_on_accent
-        return tokens
+        values["%TEXT_PRIMARY%"] = self.text
+        values["%TEXT_SECONDARY%"] = self.secondary
+        values["%TEXT_MUTED%"] = self.muted
+        return values
 
 
 def _palette_from(color_set: ColorSet) -> Palette:
@@ -83,3 +75,13 @@ def set_theme(name: str) -> Palette:
 def palette() -> Palette:
     """Return the currently active palette."""
     return _current
+
+
+def monogram_color(seed: str) -> str:
+    """Stable earthy colour for a name or category (no blue, no green)."""
+    import hashlib
+
+    from app.ui.theme.tokens import MONOGRAM_COLORS
+
+    digest = hashlib.sha256((seed or "?").strip().casefold().encode("utf-8")).digest()
+    return MONOGRAM_COLORS[digest[0] % len(MONOGRAM_COLORS)]

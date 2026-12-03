@@ -138,7 +138,13 @@ class SidebarItem(QAbstractButton):
                 )
             )
             text_rect = QRectF(46, rect.top(), rect.width() - 46 - 46, rect.height())
-            painter.drawText(text_rect, Qt.AlignLeft | Qt.AlignVCenter, self._title)
+            painter.drawText(
+                text_rect,
+                Qt.AlignLeft | Qt.AlignVCenter,
+                painter.fontMetrics().elidedText(
+                    self._title, Qt.ElideRight, int(text_rect.width())
+                ),
+            )
 
             if self._badge is not None:
                 badge_text = str(self._badge)

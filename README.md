@@ -37,7 +37,7 @@ entry is encrypted with AES-256-GCM.
 | 2FA | TOTP secret stored encrypted inside the vault; recovery codes stored as hashes |
 | Key lifetime | Only in a `bytearray` while unlocked; zeroed on lock |
 | Storage | SQLite holds salt, KDF parameters, nonces, ciphertext and metadata only |
-| Clipboard | Cleared after the configured delay, only if the content is still ours |
+| Clipboard | Cleared after the configured delay, only if the content is still ours; kept out of Win+V history and cloud sync |
 | Failures | Delay grows from 5 seconds after the 5th failure, capped at 5 minutes |
 
 **Important:** CipherBox has not been independently audited. Do not rely on it

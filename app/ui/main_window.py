@@ -196,6 +196,7 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------ settings
     def _open_settings(self) -> None:
         if not self.vault.is_unlocked or self._settings_dialog is not None:
+            self.vault_screen.sync_nav_state()
             return
         dialog = SettingsDialog(self.vault, self.settings, self)
         self._settings_dialog = dialog
@@ -208,6 +209,7 @@ class MainWindow(QMainWindow):
         )
         dialog.exec()
         self._settings_dialog = None
+        self.vault_screen.sync_nav_state()
 
     def _apply_theme(self, name: str) -> None:
         app = QApplication.instance()
