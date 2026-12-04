@@ -111,6 +111,10 @@ QLabel#RecoveryCode {
     color: %TEXT%;
 }
 
+QLabel#DialogTitle:hover {
+    text-decoration: underline;
+}
+
 QLabel#OtpSecret {
     border: 1px solid %HAIRLINE%;
     border-radius: 8px;

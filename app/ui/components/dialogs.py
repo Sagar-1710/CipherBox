@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QGuiApplication
 from PySide6.QtWidgets import (
     QDialog,
@@ -15,13 +15,44 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.ui.components import icons
 from app.ui.components.buttons import AppButton, IconButton
-from app.ui.components.typography import SerifLabel, Divider
+from app.ui.components.typography import Divider
+from app.ui.theme import serif_font
 from app.ui.theme.colors import palette
 
 
+class _CloseAffordance(QLabel):
+    """Header mark or title; a click closes the dialog like the cross does."""
+
+    clicked = Signal()
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setToolTip("Close")
+        self._armed = False
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        if event.button() == Qt.LeftButton:
+            self._armed = True
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        inside = self.rect().contains(event.position().toPoint())
+        if self._armed and inside and event.button() == Qt.LeftButton:
+            self._armed = False
+            event.accept()
+            self.clicked.emit()
+            return
+        self._armed = False
+        super().mouseReleaseEvent(event)
+
+
 class _DialogHeader(QWidget):
-    """Draggable header: serif title and a quiet close button."""
+    """Draggable header: mark, serif title and a quiet close button."""
 
     def __init__(self, dialog: QDialog, title: str, parent=None) -> None:
         super().__init__(parent)
@@ -30,8 +61,18 @@ class _DialogHeader(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
 
-        label = SerifLabel(title, 24)
-        layout.addWidget(label)
+        mark = _CloseAffordance()
+        mark.setObjectName("DialogMark")
+        mark.setPixmap(icons.mark_pixmap(palette().accent, 20))
+        mark.clicked.connect(dialog.reject)
+        layout.addWidget(mark)
+
+        self.title = _CloseAffordance()
+        self.title.setObjectName("DialogTitle")
+        self.title.setText(title)
+        self.title.setFont(serif_font(24))
+        self.title.clicked.connect(dialog.reject)
+        layout.addWidget(self.title)
         layout.addStretch(1)
 
         close = IconButton("win-close", 15, palette().muted, "Close", object_name="CloseButton")
