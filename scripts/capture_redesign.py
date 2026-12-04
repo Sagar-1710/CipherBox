@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -51,6 +51,7 @@ def seed_vault(vault: VaultService) -> None:
             category=category,
             url=url,
             notes="Recovery answers are in the paper notebook." if site == "Wise" else "",
+            totp_secret=totp.generate_secret() if site == "GitHub" else "",
         )
 
 
@@ -86,6 +87,12 @@ def main() -> int:
     window = MainWindow(vault, settings)
     window.resize(1200, 760)
     window.show()
+    # Keep the splash from routing the stack while screens are captured.
+    window.splash._load.stop()
+    try:
+        window.splash.finished.disconnect()
+    except (RuntimeError, TypeError):
+        pass
     QTest.qWait(250)
 
     def show_vault() -> None:
@@ -98,16 +105,23 @@ def main() -> int:
         settings.theme = theme
 
         show_vault()
-        window.vault_screen._select_entry(vault.entries()[3].id or 0)
+        github = next(entry for entry in vault.entries() if entry.site == "GitHub")
+        window.vault_screen._select_entry(github.id or 0)
         QTest.qWait(80)
         capture(window, f"{theme}-main")
+
+        # Hover reveals the row text actions.
+        QApplication.sendEvent(window.vault_screen._password_row, QEvent(QEvent.Enter))
+        QTest.qWait(60)
+        capture(window, f"{theme}-detail-hover")
+        QApplication.sendEvent(window.vault_screen._password_row, QEvent(QEvent.Leave))
 
         # Add/edit side panel
         window.vault_screen.new_entry()
         capture(window, f"{theme}-add-entry")
         if window.vault_screen._drawer is not None:
             window.vault_screen._drawer.close_drawer()
-            QTest.qWait(220)
+            QTest.qWait(260)
 
         # Create vault
         window.create_screen.reset()
@@ -120,20 +134,29 @@ def main() -> int:
         QTest.qWait(80)
         capture(window, f"{theme}-unlock")
 
-        # 2FA setup on a throwaway vault
+        # 2FA setup on a throwaway vault, in its own window so the code is
+        # verified against the vault that created it.
         setup_db = Database(temp / f"setup-{theme}.db")
         setup_vault = VaultService(setup_db)
         creation = setup_vault.create_vault("CapturePass123!")
-        window.totp_screen.start(creation)
-        window.stack.setCurrentWidget(window.totp_screen)
-        QTest.qWait(80)
-        capture(window, f"{theme}-2fa-scan")
+        setup_window = MainWindow(setup_vault, settings)
+        setup_window.resize(1200, 760)
+        setup_window.show()
+        setup_window.splash._load.stop()
+        try:
+            setup_window.splash.finished.disconnect()
+        except (RuntimeError, TypeError):
+            pass
+        setup_window.totp_screen.start(creation)
+        setup_window.stack.setCurrentWidget(setup_window.totp_screen)
+        QTest.qWait(120)
+        capture(setup_window, f"{theme}-2fa-scan")
         code = totp.current_code(creation.totp_secret)
-        for index, digit in enumerate(code):
-            window.totp_screen.otp._digits[index].setText(digit)
-        window.totp_screen._verify()
-        QTest.qWait(80)
-        capture(window, f"{theme}-2fa-recovery")
+        setup_window.totp_screen.otp._fill_from(0, code)
+        setup_window.totp_screen._verify()
+        QTest.qWait(120)
+        capture(setup_window, f"{theme}-2fa-recovery")
+        setup_window.close()
         setup_db.close()
 
         # Settings dialog

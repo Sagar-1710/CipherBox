@@ -65,6 +65,8 @@ class TitleBar(QFrame):
         self._close = _WindowButton("win-close", "Close", danger=True)
         self._close.setObjectName("CloseButton")
         for button in (self._minimize, self._maximize, self._close):
+            # Mouse-only controls: never take keyboard focus, never show a ring.
+            button.setFocusPolicy(Qt.NoFocus)
             layout.addWidget(button)
 
         self._minimize.clicked.connect(self._window.showMinimized)

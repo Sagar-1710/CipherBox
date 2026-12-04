@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QEventLoop, QPoint, QRect, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QGuiApplication
 from PySide6.QtWidgets import (
-    QApplication,
     QDialog,
     QFrame,
     QGraphicsDropShadowEffect,
@@ -56,20 +55,13 @@ class FramelessDialog(QDialog):
         parent=None,
         title: str = "",
         width: int = 520,
-        close_on_outside_click: bool = False,
     ) -> None:
         super().__init__(parent)
         self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
-        self._close_on_outside_click = close_on_outside_click
-        self._outside_filter_installed = False
-        if close_on_outside_click:
-            # A modal dialog disables its parent, so clicks outside never
-            # arrive. Stay non-modal and block with a nested event loop.
-            self.setModal(False)
-            self.setWindowModality(Qt.NonModal)
-        else:
-            self.setModal(True)
+        # Modal: a click outside the card does nothing. The header close
+        # button (or Escape) is the only way out.
+        self.setModal(True)
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(18, 18, 18, 18)
@@ -96,16 +88,6 @@ class FramelessDialog(QDialog):
 
         self.setFixedWidth(width + 36)
 
-    def exec(self) -> int:
-        """Show the dialog and block until it closes."""
-        if not self._close_on_outside_click:
-            return super().exec()
-        loop = QEventLoop(self)
-        self.finished.connect(loop.quit)
-        self.show()
-        loop.exec()
-        return self.result()
-
     def add_widget(self, widget: QWidget) -> None:
         self.content.addWidget(widget)
 
@@ -117,44 +99,8 @@ class FramelessDialog(QDialog):
         self.content.addWidget(banner)
         return banner
 
-    # ------------------------------------------------- click-outside closing
-    def _card_rect_global(self) -> QRect:
-        return QRect(self._card.mapToGlobal(QPoint(0, 0)), self._card.size())
-
-    def _watch_outside_clicks(self, watch: bool) -> None:
-        app = QApplication.instance()
-        if app is None:
-            return
-        if watch and not self._outside_filter_installed:
-            app.installEventFilter(self)
-            self._outside_filter_installed = True
-        elif not watch and self._outside_filter_installed:
-            app.removeEventFilter(self)
-            self._outside_filter_installed = False
-
-    def eventFilter(self, obj, event) -> bool:  # noqa: N802 - Qt naming
-        if (
-            self._close_on_outside_click
-            and self.isVisible()
-            and event.type() == QEvent.MouseButtonPress
-            and hasattr(event, "globalPosition")
-        ):
-            modal = QApplication.activeModalWidget()
-            if QApplication.activePopupWidget() is None and modal in (None, self):
-                position = event.globalPosition().toPoint()
-                if not self._card_rect_global().contains(position):
-                    self.reject()
-                    return True
-        return super().eventFilter(obj, event)
-
-    def hideEvent(self, event) -> None:  # noqa: N802 - Qt naming
-        self._watch_outside_clicks(False)
-        super().hideEvent(event)
-
     def showEvent(self, event) -> None:  # noqa: N802 - Qt naming
         super().showEvent(event)
-        if self._close_on_outside_click:
-            self._watch_outside_clicks(True)
         parent = self.parentWidget()
         screen = QGuiApplication.screenAt(self.pos()) or QGuiApplication.primaryScreen()
         if screen is None:

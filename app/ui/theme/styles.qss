@@ -103,9 +103,9 @@ QLabel#MonoValue {
 }
 
 QLabel#RecoveryCode {
-    border: 1px solid %HAIRLINE%;
-    border-radius: 6px;
-    padding: 7px 10px;
+    border: none;
+    border-bottom: 1px solid %HAIRLINE%;
+    padding: 6px 2px;
     font-family: "%MONO_FAMILY%", Consolas, monospace;
     font-size: 13px;
     color: %TEXT%;
@@ -264,9 +264,9 @@ QPushButton[kind="primary"]:pressed {
 }
 
 QPushButton[kind="primary"]:disabled {
-    background: %ACCENT_SOFT%;
+    background: transparent;
     color: %MUTED%;
-    border-color: %ACCENT_SOFT%;
+    border: 1px solid %HAIRLINE_STRONG%;
 }
 
 QPushButton[kind="secondary"] {
@@ -378,7 +378,7 @@ QToolButton#CloseButton:hover {
 
 /* ----------------------------------------------------------------- inputs */
 QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QSpinBox {
-    background: transparent;
+    background: %BG%;
     color: %TEXT%;
     border: 1px solid %HAIRLINE_STRONG%;
     border-radius: 8px;

@@ -441,7 +441,7 @@ class TotpSetupScreen(QWidget):
         for index in range(totp.RECOVERY_CODE_COUNT):
             code_label = QLabel("")
             code_label.setObjectName("RecoveryCode")
-            code_label.setAlignment(Qt.AlignCenter)
+            code_label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
             code_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
             grid.addWidget(code_label, index // 2, index % 2)
             self._code_labels.append(code_label)

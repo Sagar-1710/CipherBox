@@ -140,14 +140,14 @@ class SettingsDialog(FramelessDialog):
     password_changed = Signal()
 
     def __init__(self, vault: VaultService, settings: VaultSettings, parent=None) -> None:
-        super().__init__(parent, "Settings", width=640, close_on_outside_click=True)
+        super().__init__(parent, "Settings", width=640)
         self._vault = vault
         self._settings = settings
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.NoFrame)
-        scroll.setFixedHeight(540)
+        scroll.setFixedHeight(566)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         body = QWidget()
         body_layout = QVBoxLayout(body)

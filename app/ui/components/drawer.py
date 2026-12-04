@@ -26,10 +26,13 @@ class Drawer(QWidget):
         self.setAttribute(Qt.WA_NoSystemBackground)
         self._width = width
         self._closing = False
+        self._group: QParallelAnimationGroup | None = None
         self.hide()
 
         self.card = QFrame(self)
         self.card.setObjectName("SidePanel")
+        # QFrame needs this for the stylesheet background to fill the panel.
+        self.card.setAttribute(Qt.WA_StyledBackground, True)
         self.body = QVBoxLayout(self.card)
         self.body.setContentsMargins(26, 22, 26, 22)
         self.body.setSpacing(14)
@@ -39,20 +42,36 @@ class Drawer(QWidget):
         self._effect.setOpacity(1.0)
         self.card.setGraphicsEffect(self._effect)
 
-        self._slide_animation = QPropertyAnimation(self.card, b"pos", self)
-        self._slide_animation.setDuration(duration("panel"))
-        self._slide_animation.setEasingCurve(QEasingCurve.OutCubic)
-
-        self._fade_animation = QPropertyAnimation(self._effect, b"opacity", self)
-        self._fade_animation.setDuration(duration("panel"))
-        self._fade_animation.setEasingCurve(QEasingCurve.OutCubic)
-
-        self._group = QParallelAnimationGroup(self)
-        self._group.addAnimation(self._slide_animation)
-        self._group.addAnimation(self._fade_animation)
-        self._fade_animation.finished.connect(self._after_animation)
-
         self.setFocusPolicy(Qt.StrongFocus)
+
+    def _animate(self, target_x: int, target_opacity: float, hide_after: bool) -> None:
+        """Run a fresh slide and fade; reused groups never restart reliably."""
+        length = duration("panel")
+        group = QParallelAnimationGroup(self)
+
+        slide_animation = QPropertyAnimation(self.card, b"pos", group)
+        slide_animation.setDuration(length)
+        slide_animation.setEasingCurve(QEasingCurve.OutCubic)
+        slide_animation.setStartValue(self.card.pos())
+        slide_animation.setEndValue(QPoint(target_x, 0))
+        group.addAnimation(slide_animation)
+
+        fade = QPropertyAnimation(self._effect, b"opacity", group)
+        fade.setDuration(length)
+        fade.setEasingCurve(QEasingCurve.OutCubic)
+        fade.setStartValue(self._effect.opacity())
+        fade.setEndValue(target_opacity)
+        group.addAnimation(fade)
+
+        if hide_after:
+            group.finished.connect(self._after_close)
+        else:
+            group.finished.connect(self._clear_group)
+        self._group = group
+        group.start()
+
+    def _clear_group(self) -> None:
+        self._group = None
 
     def open(self) -> None:
         parent = self.parentWidget()
@@ -69,14 +88,7 @@ class Drawer(QWidget):
         self.show()
         self.raise_()
         self.setFocus()
-
-        self._slide_animation.stop()
-        self._slide_animation.setStartValue(self.card.pos())
-        self._slide_animation.setEndValue(QPoint(target_x, 0))
-        self._fade_animation.stop()
-        self._fade_animation.setStartValue(0.0)
-        self._fade_animation.setEndValue(1.0)
-        self._group.start()
+        self._animate(target_x, 1.0, hide_after=False)
 
     def close_drawer(self) -> None:
         if self._closing:
@@ -85,20 +97,18 @@ class Drawer(QWidget):
         if parent is None:
             self.hide()
             return
+        if self._group is not None:
+            self._group.stop()
+            self._group = None
         self._closing = True
-        self._slide_animation.stop()
-        self._slide_animation.setStartValue(self.card.pos())
-        self._slide_animation.setEndValue(QPoint(parent.width(), 0))
-        self._fade_animation.stop()
-        self._fade_animation.setStartValue(self._effect.opacity())
-        self._fade_animation.setEndValue(0.0)
-        self._group.start()
+        self._animate(parent.width(), 0.0, hide_after=True)
 
-    def _after_animation(self) -> None:
-        if self._closing:
-            self.hide()
-            self._closing = False
-            self.closed.emit()
+    def _after_close(self) -> None:
+        self._group = None
+        self.hide()
+        self._effect.setOpacity(1.0)
+        self._closing = False
+        self.closed.emit()
 
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt naming
         super().resizeEvent(event)

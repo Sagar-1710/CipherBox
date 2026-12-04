@@ -55,7 +55,7 @@ class SecurityReportDialog(FramelessDialog):
     """Reads the unlocked entries and scores their password hygiene."""
 
     def __init__(self, vault: VaultService, parent=None) -> None:
-        super().__init__(parent, "Security report", width=540, close_on_outside_click=True)
+        super().__init__(parent, "Security report", width=540)
         entries = vault.entries()
         passwords = [entry for entry in entries if entry.password]
         weak = [entry for entry in passwords if strength_for(entry.password)[0] <= 1]

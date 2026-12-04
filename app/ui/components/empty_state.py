@@ -92,6 +92,7 @@ class EmptyState(QWidget):
         self._illustration.setPixmap(
             icons.illustration_pixmap(self._illustration_name, self._illustration_size)
         )
+        self.title.setStyleSheet(f"color: {palette().secondary};")
 
     def refresh_icon(self) -> None:
         self.refresh_theme()

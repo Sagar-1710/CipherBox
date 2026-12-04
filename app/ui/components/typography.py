@@ -18,7 +18,13 @@ class CapsLabel(QLabel):
         font = ui_font(11, QFont.Medium)
         font.setLetterSpacing(QFont.AbsoluteSpacing, 0.8)
         self.setFont(font)
+        self._apply_color()
+
+    def _apply_color(self) -> None:
         self.setStyleSheet(f"color: {palette().muted};")
+
+    def refresh_theme(self) -> None:
+        self._apply_color()
 
 
 class SerifLabel(QLabel):

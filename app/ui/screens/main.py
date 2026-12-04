@@ -366,7 +366,7 @@ class VaultScreen(QWidget):
         self._count_label.setStyleSheet(f"color: {palette().muted};")
         header.addWidget(self._count_label, alignment=Qt.AlignBottom)
         new_button = AppButton("New", "primary", None, 16)
-        new_button.setFixedHeight(34)
+        new_button.setFixedHeight(36)
         new_button.setMinimumWidth(64)
         new_button.clicked.connect(lambda: self.new_entry())
         header.addWidget(new_button, alignment=Qt.AlignTop)
@@ -465,7 +465,12 @@ class VaultScreen(QWidget):
         self._avatar = Avatar("?", 56)
         header.addWidget(self._avatar, alignment=Qt.AlignTop)
 
-        identity = QVBoxLayout()
+        # A widget (not a bare layout) so the header can stretch it: a nested
+        # QVBoxLayout is capped at its children's hints and collapses the title.
+        identity_widget = QWidget()
+        identity_widget.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        identity = QVBoxLayout(identity_widget)
+        identity.setContentsMargins(0, 0, 0, 0)
         identity.setSpacing(4)
         self._name = ElidedLabel("")
         self._name.setObjectName("EntryTitle")
@@ -476,7 +481,7 @@ class VaultScreen(QWidget):
         self._category_text.setFont(ui_font(12))
         self._category_text.setStyleSheet(f"color: {palette().muted};")
         identity.addWidget(self._category_text)
-        header.addLayout(identity, 1)
+        header.addWidget(identity_widget, 1)
 
         self._favorite_button = IconButton("star", 17, palette().muted, "Favorite")
         self._favorite_button.clicked.connect(self._toggle_favorite)
@@ -554,9 +559,11 @@ class VaultScreen(QWidget):
         layout.addWidget(self._meta_label)
         layout.addStretch(1)
 
-        # Stretch lets the document column reach its 560 px reading width and
-        # stay left aligned once the panel is wider than that.
-        holder_layout.addWidget(content, 1, Qt.AlignLeft | Qt.AlignTop)
+        # Stretch lets the document column reach its 560 px reading width;
+        # the max width keeps the leftover space on the right, so the text
+        # column stays left aligned instead of stretching across the panel.
+        holder_layout.setAlignment(Qt.AlignTop)
+        holder_layout.addWidget(content, 1)
         scroll.setWidget(holder)
         self._detail_stack.addWidget(scroll)
         outer.addWidget(self._detail_stack)
